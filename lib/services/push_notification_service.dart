@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../screens/mesaj_kutusu.dart';
 import 'api_service.dart';
 
 // Her platform için Firebase konsolundaki kendi uygulama bilgileri kullanılır.
@@ -100,13 +101,16 @@ class PushNotificationService {
                 message.notification?.body ??
                     'Şikayetinizin durumu güncellendi.',
               ),
-              action: SnackBarAction(label: 'Görüntüle', onPressed: _openInbox),
+              action: SnackBarAction(
+                label: 'Görüntüle',
+                onPressed: () => _openInbox(message),
+              ),
             ),
           );
         });
-        FirebaseMessaging.onMessageOpenedApp.listen((_) => _openInbox());
+        FirebaseMessaging.onMessageOpenedApp.listen(_openInbox);
         final initial = await messaging.getInitialMessage();
-        if (initial != null) _openInbox();
+        if (initial != null) _openInbox(initial);
       }
     } catch (_) {
       debugPrint(
@@ -117,8 +121,17 @@ class PushNotificationService {
     }
   }
 
-  Future<void> _openInbox() async {
+  // Personele gelen "yeni mesaj" bildirimi mesaj kutusunu, diğerleri bildirimleri açar.
+  Future<void> _openInbox([RemoteMessage? message]) async {
     if (await ApiService().getToken() == null) return;
+    if (message?.data['type'] == 'staff_message') {
+      navigatorKey.currentState?.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const MesajKutusuSayfasi(personelMi: true),
+        ),
+      );
+      return;
+    }
     navigatorKey.currentState?.pushNamed('/bildirimler');
   }
 }

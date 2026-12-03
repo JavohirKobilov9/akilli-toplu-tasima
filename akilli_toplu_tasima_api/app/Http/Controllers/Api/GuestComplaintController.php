@@ -165,6 +165,50 @@ class GuestComplaintController extends ComplaintController
         ]);
     }
 
+    // Hesapsız misafir: takip koduyla (X-Guest-Token) kendi şikayetinin çözümünü onaylar.
+    public function respondToResolutionAsGuest(Request $request, \App\Models\Complaint $complaint)
+    {
+        if (!$complaint->guestTokenMatches($request->header('X-Guest-Token'))) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Bu işlem için yetkiniz yok.',
+            ], 403);
+        }
+
+        return $this->applyResolutionAnswer($request, $complaint, null);
+    }
+
+    // Hesapsız ve doğrulamasız hızlı şikayet: kullanıcıdan hiçbir kişisel bilgi istenmez.
+    // Kötüye kullanımı sınırlamak için rota istek sınırı (throttle) ve küfür filtresi uygulanır.
+    public function quickStore(Request $request)
+    {
+        // Video ile şikayette açıklama isteğe bağlıdır.
+        $media = $request->file('media');
+        if (
+            !$request->filled('description')
+            && $media !== null
+            && str_starts_with((string) $media->getMimeType(), 'video/')
+        ) {
+            $request->merge(['description' => 'Video ile bildirilen şikayet.']);
+        }
+
+        $response = $this->createComplaint($request, null, null, null, 'Misafir Kullanıcı');
+
+        if ($response->getStatusCode() !== 201) {
+            return $response;
+        }
+
+        // Misafire bir takip kodu verilir: kodla kendi şikayeti için belediyeyle yazışabilir.
+        // Veritabanında yalnızca özeti saklanır; kod bir daha gösterilmez.
+        $token = bin2hex(random_bytes(20));
+        $payload = $response->getData(true);
+        \App\Models\Complaint::whereKey($payload['data']['id'])
+            ->update(['guest_token_hash' => hash('sha256', $token)]);
+        $payload['guest_token'] = $token;
+
+        return response()->json($payload, 201);
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([

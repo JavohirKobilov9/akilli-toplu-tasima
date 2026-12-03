@@ -3,19 +3,19 @@ import 'package:flutter/material.dart';
 import '../models/complaint_comment.dart';
 import '../models/sikayet.dart';
 import '../services/api_service.dart';
+import '../widgets/destek.dart';
 import '../widgets/complaint_media.dart';
+import '../widgets/cozum_onay_karti.dart';
+import '../widgets/resmi_yanit.dart';
+import '../widgets/sikayet_gecmisi.dart';
 
 class SikayetDetaySayfasi extends StatefulWidget {
   final Sikayet sikayet;
 
-  const SikayetDetaySayfasi({
-    super.key,
-    required this.sikayet,
-  });
+  const SikayetDetaySayfasi({super.key, required this.sikayet});
 
   @override
-  State<SikayetDetaySayfasi> createState() =>
-      _SikayetDetaySayfasiState();
+  State<SikayetDetaySayfasi> createState() => _SikayetDetaySayfasiState();
 }
 
 class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
@@ -35,9 +35,7 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
   void initState() {
     super.initState();
 
-    _yorumlar = _apiService.getComments(
-      widget.sikayet.id,
-    );
+    _yorumlar = _apiService.getComments(widget.sikayet.id);
 
     _kullaniciIdYukle();
   }
@@ -55,9 +53,7 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
       if (!mounted) return;
 
       setState(() {
-        _currentUserId = int.tryParse(
-          '${user['id']}',
-        );
+        _currentUserId = int.tryParse('${user['id']}');
       });
     } catch (_) {
       // Kullanıcı bilgisi alınamazsa silme butonu gösterilmez.
@@ -66,9 +62,7 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
 
   void _yorumlariYenile() {
     setState(() {
-      _yorumlar = _apiService.getComments(
-        widget.sikayet.id,
-      );
+      _yorumlar = _apiService.getComments(widget.sikayet.id);
     });
   }
 
@@ -76,13 +70,9 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
     final yorum = _yorumController.text.trim();
 
     if (yorum.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Lütfen bir yorum yazın.',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Lütfen bir yorum yazın.')));
 
       return;
     }
@@ -103,23 +93,14 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
 
       _yorumlariYenile();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Yorum başarıyla eklendi.',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Yorum başarıyla eklendi.')));
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Yorum gönderilemedi: $e',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Yorum gönderilemedi: $e')));
     } finally {
       if (mounted) {
         setState(() {
@@ -129,19 +110,14 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
     }
   }
 
-  Future<void> _oyVer(
-    ComplaintComment comment,
-    String reaction,
-  ) async {
+  Future<void> _oyVer(ComplaintComment comment, String reaction) async {
     if (_oyIslemiYapilanYorumlar.contains(comment.id) ||
         _silinenYorumlar.contains(comment.id)) {
       return;
     }
 
     setState(() {
-      _oyIslemiYapilanYorumlar.add(
-        comment.id,
-      );
+      _oyIslemiYapilanYorumlar.add(comment.id);
     });
 
     try {
@@ -156,27 +132,28 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
     } catch (e) {
       if (!mounted) return;
 
+      // Oturum yoksa ya da süresi dolduysa beğeni giriş gerektirir.
+      final girisGerekli = e.toString().contains('Oturum bulunamadı');
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Oy işlemi başarısız: $e',
+            girisGerekli
+                ? 'Beğenmek için giriş yapmalısın.'
+                : 'Oy işlemi başarısız: $e',
           ),
         ),
       );
     } finally {
       if (mounted) {
         setState(() {
-          _oyIslemiYapilanYorumlar.remove(
-            comment.id,
-          );
+          _oyIslemiYapilanYorumlar.remove(comment.id);
         });
       }
     }
   }
 
-  Future<void> _yorumSil(
-    ComplaintComment yorum,
-  ) async {
+  Future<void> _yorumSil(ComplaintComment yorum) async {
     if (_currentUserId != yorum.userId) {
       return;
     }
@@ -185,34 +162,20 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text(
-            'Yorumu Sil',
-          ),
-          content: const Text(
-            'Bu yorumu silmek istediğinizden emin misiniz?',
-          ),
+          title: const Text('Yorumu Sil'),
+          content: const Text('Bu yorumu silmek istediğinizden emin misiniz?'),
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.pop(
-                  context,
-                  false,
-                );
+                Navigator.pop(context, false);
               },
-              child: const Text(
-                'Vazgeç',
-              ),
+              child: const Text('Vazgeç'),
             ),
             FilledButton(
               onPressed: () {
-                Navigator.pop(
-                  context,
-                  true,
-                );
+                Navigator.pop(context, true);
               },
-              child: const Text(
-                'Sil',
-              ),
+              child: const Text('Sil'),
             ),
           ],
         );
@@ -222,43 +185,28 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
     if (onay != true) return;
 
     setState(() {
-      _silinenYorumlar.add(
-        yorum.id,
-      );
+      _silinenYorumlar.add(yorum.id);
     });
 
     try {
-      await _apiService.deleteComment(
-        yorum.id,
-      );
+      await _apiService.deleteComment(yorum.id);
 
       if (!mounted) return;
 
       _yorumlariYenile();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Yorum başarıyla silindi.',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Yorum başarıyla silindi.')));
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Yorum silinemedi: $e',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Yorum silinemedi: $e')));
     } finally {
       if (mounted) {
         setState(() {
-          _silinenYorumlar.remove(
-            yorum.id,
-          );
+          _silinenYorumlar.remove(yorum.id);
         });
       }
     }
@@ -272,6 +220,8 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
       case 'Çözüldü':
         return Colors.green;
 
+      case 'Reddedildi':
+        return Colors.red;
       default:
         return Colors.blueGrey;
     }
@@ -289,25 +239,19 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
         '${tarih.minute.toString().padLeft(2, '0')}';
   }
 
-  Widget _yorumKarti(
-    ComplaintComment yorum,
-  ) {
+  Widget _yorumKarti(ComplaintComment yorum) {
     final likeAktif = yorum.myReaction == 'like';
     final dislikeAktif = yorum.myReaction == 'dislike';
 
-    final oyIslemiYapiliyor =
-        _oyIslemiYapilanYorumlar.contains(yorum.id);
+    final oyIslemiYapiliyor = _oyIslemiYapilanYorumlar.contains(yorum.id);
 
-    final siliniyor =
-        _silinenYorumlar.contains(yorum.id);
+    final siliniyor = _silinenYorumlar.contains(yorum.id);
 
     final kendiYorumu =
         _currentUserId != null && _currentUserId == yorum.userId;
 
     return Card(
-      margin: const EdgeInsets.only(
-        bottom: 12,
-      ),
+      margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -317,10 +261,7 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
               children: [
                 const CircleAvatar(
                   radius: 18,
-                  child: Icon(
-                    Icons.person,
-                    size: 20,
-                  ),
+                  child: Icon(Icons.person, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -329,15 +270,11 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
                     children: [
                       Text(
                         yorum.userName,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       if (yorum.createdAt != null)
                         Text(
-                          _tarihYaz(
-                            yorum.createdAt,
-                          ),
+                          _tarihYaz(yorum.createdAt),
                           style: const TextStyle(
                             fontSize: 11,
                             color: Colors.grey,
@@ -352,43 +289,29 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
                     onPressed: siliniyor
                         ? null
                         : () {
-                            _yorumSil(
-                              yorum,
-                            );
+                            _yorumSil(yorum);
                           },
                     icon: siliniyor
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                            ),
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(
-                            Icons.delete_outline,
-                            color: Colors.red,
-                          ),
+                        : const Icon(Icons.delete_outline, color: Colors.red),
                   ),
               ],
             ),
             const SizedBox(height: 12),
-            Text(
-              yorum.comment,
-              style: const TextStyle(
-                fontSize: 15,
-              ),
-            ),
+            Text(yorum.comment, style: const TextStyle(fontSize: 15)),
             const SizedBox(height: 10),
             Row(
               children: [
                 TextButton.icon(
-                  onPressed: oyIslemiYapiliyor || siliniyor
+                  onPressed:
+                      oyIslemiYapiliyor || siliniyor || widget.sikayet.kapandiMi
                       ? null
                       : () {
-                          _oyVer(
-                            yorum,
-                            'like',
-                          );
+                          _oyVer(yorum, 'like');
                         },
                   icon: Icon(
                     likeAktif
@@ -409,13 +332,11 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
                 ),
                 const SizedBox(width: 8),
                 TextButton.icon(
-                  onPressed: oyIslemiYapiliyor || siliniyor
+                  onPressed:
+                      oyIslemiYapiliyor || siliniyor || widget.sikayet.kapandiMi
                       ? null
                       : () {
-                          _oyVer(
-                            yorum,
-                            'dislike',
-                          );
+                          _oyVer(yorum, 'dislike');
                         },
                   icon: Icon(
                     dislikeAktif
@@ -439,9 +360,7 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
                   const SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                    ),
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                 ],
               ],
@@ -457,11 +376,7 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
     final sikayet = widget.sikayet;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Şikayet Detayı',
-        ),
-      ),
+      appBar: AppBar(title: const Text('Şikayet Detayı')),
       body: RefreshIndicator(
         onRefresh: () async {
           _yorumlariYenile();
@@ -492,21 +407,14 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: _durumRengi(
-                              sikayet.durum,
-                            ).withValues(
-                              alpha: 0.12,
-                            ),
-                            borderRadius: BorderRadius.circular(
-                              20,
-                            ),
+                            color: _durumRengi(sikayet.durum)
+                                .withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
                             sikayet.durum,
                             style: TextStyle(
-                              color: _durumRengi(
-                                sikayet.durum,
-                              ),
+                              color: _durumRengi(sikayet.durum),
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -516,9 +424,7 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
                     const SizedBox(height: 16),
                     Text(
                       sikayet.aciklama,
-                      style: const TextStyle(
-                        fontSize: 16,
-                      ),
+                      style: const TextStyle(fontSize: 16),
                     ),
                     const SizedBox(height: 16),
                     Wrap(
@@ -526,22 +432,15 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
                       runSpacing: 8,
                       children: [
                         Chip(
-                          avatar: const Icon(
-                            Icons.category_outlined,
-                            size: 18,
-                          ),
-                          label: Text(
-                            sikayet.kategori,
-                          ),
+                          avatar: const Icon(Icons.category_outlined, size: 18),
+                          label: Text(sikayet.kategori),
                         ),
                         Chip(
                           avatar: const Icon(
                             Icons.directions_bus_outlined,
                             size: 18,
                           ),
-                          label: Text(
-                            'Hat ${sikayet.hat}',
-                          ),
+                          label: Text('Hat ${sikayet.hat}'),
                         ),
                         if (sikayet.durak.isNotEmpty)
                           Chip(
@@ -549,37 +448,51 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
                               Icons.location_on_outlined,
                               size: 18,
                             ),
-                            label: Text(
-                              sikayet.durak,
-                            ),
+                            label: Text(sikayet.durak),
                           ),
                       ],
                     ),
-                    
-                    
-const SizedBox(height: 16),
 
+                    const SizedBox(height: 12),
+                    // Başkasının açık şikayeti desteklenebilir; diğerlerinde
+                    // yalnızca destek sayısı görünür.
+                    if (_currentUserId != null &&
+                        sikayet.kullaniciId != null &&
+                        sikayet.kullaniciId != _currentUserId &&
+                        sikayet.durum != 'Reddedildi' &&
+                        !sikayet.kapandiMi)
+                      DestekButonu(
+                        sikayetId: sikayet.id,
+                        sayi: sikayet.destekSayisi,
+                        destekledim: sikayet.destekledimMi,
+                      )
+                    else if (sikayet.destekSayisi > 0)
+                      Text(
+                        '${sikayet.destekSayisi} kişi bu sorunu yaşadığını bildirdi.',
+                        style: TextStyle(color: Colors.grey.shade700),
+                      ),
 
-Row(
-  children: [
-    const Icon(
-      Icons.account_circle_outlined,
-      size: 20,
-      color: Colors.grey,
-    ),
-    const SizedBox(width: 8),
-    Expanded(
-      child: Text(
-        'Şikayet Sahibi: ${sikayet.kullaniciAdi}',
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-    ),
-  ],
-),
+                    const SizedBox(height: 16),
 
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.account_circle_outlined,
+                          size: 20,
+                          color: Colors.grey,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Şikayet Sahibi: ${sikayet.kullaniciAdi}',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
 
                     const SizedBox(height: 10),
                     Text(
@@ -587,46 +500,50 @@ Row(
                       '${sikayet.tarih.day}.'
                       '${sikayet.tarih.month}.'
                       '${sikayet.tarih.year}',
-                      style: const TextStyle(
-                        color: Colors.grey,
-                        fontSize: 12,
-                      ),
+                      style: const TextStyle(color: Colors.grey, fontSize: 12),
                     ),
                   ],
                 ),
               ),
             ),
+            // Belediyenin resmi yanıtı (reddedilen şikayette ret gerekçesi).
+            if (sikayet.resmiYanit != null)
+              ResmiYanitKarti(
+                yanit: sikayet.resmiYanit!,
+                reddedildi: sikayet.durum == 'Reddedildi',
+              ),
+            // Şikayet sahibi, personelin bildirdiği çözümü onaylar ya da şikayeti yeniden açar.
+            if (_currentUserId != null &&
+                _currentUserId == sikayet.kullaniciId &&
+                sikayet.durum == 'Çözüldü' &&
+                sikayet.cozumDurumu == 'pending')
+              CozumOnayKarti(
+                complaintId: sikayet.id,
+                cozumNotu: sikayet.cozumNotu,
+                onDone: () => Navigator.of(context).pop(),
+              ),
             ComplaintMedia(complaint: sikayet),
+            const SizedBox(height: 12),
+            SikayetGecmisi(complaintId: sikayet.id),
             const SizedBox(height: 24),
             const Row(
               children: [
-                Icon(
-                  Icons.forum_outlined,
-                ),
+                Icon(Icons.forum_outlined),
                 SizedBox(width: 8),
                 Text(
                   'Yorumlar',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
               ],
             ),
             const SizedBox(height: 12),
             FutureBuilder<List<ComplaintComment>>(
               future: _yorumlar,
-              builder: (
-                context,
-                snapshot,
-              ) {
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Padding(
                     padding: EdgeInsets.all(30),
-                    child: Center(
-                      child: CircularProgressIndicator(),
-                    ),
+                    child: Center(child: CircularProgressIndicator()),
                   );
                 }
 
@@ -635,15 +552,11 @@ Row(
                     padding: const EdgeInsets.all(20),
                     child: Column(
                       children: [
-                        const Text(
-                          'Yorumlar yüklenemedi.',
-                        ),
+                        const Text('Yorumlar yüklenemedi.'),
                         const SizedBox(height: 8),
                         TextButton(
                           onPressed: _yorumlariYenile,
-                          child: const Text(
-                            'Tekrar Dene',
-                          ),
+                          child: const Text('Tekrar Dene'),
                         ),
                       ],
                     ),
@@ -653,18 +566,15 @@ Row(
                 final yorumlar = snapshot.data ?? [];
 
                 if (yorumlar.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(
-                      vertical: 24,
-                    ),
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
                     child: Center(
                       child: Text(
-                        'Henüz yorum yok.\n'
-                        'İlk yorumu siz yazabilirsiniz.',
+                        widget.sikayet.kapandiMi
+                            ? 'Henüz yorum yok.'
+                            : 'Henüz yorum yok.\nİlk yorumu siz yazabilirsiniz.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Colors.grey,
-                        ),
+                        style: const TextStyle(color: Colors.grey),
                       ),
                     ),
                   );
@@ -672,11 +582,7 @@ Row(
 
                 return Column(
                   children: yorumlar
-                      .map(
-                        (yorum) => _yorumKarti(
-                          yorum,
-                        ),
-                      )
+                      .map((yorum) => _yorumKarti(yorum))
                       .toList(),
                 );
               },
@@ -684,50 +590,57 @@ Row(
             const SizedBox(height: 20),
             const Divider(),
             const SizedBox(height: 12),
-            const Text(
-              'Yorum Yaz',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _yorumController,
-              minLines: 2,
-              maxLines: 5,
-              maxLength: 1000,
-              decoration: const InputDecoration(
-                hintText: 'Yorumunuzu yazın...',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 48,
-              child: ElevatedButton.icon(
-                onPressed: _yorumGonderiliyor
-                    ? null
-                    : _yorumGonder,
-                icon: _yorumGonderiliyor
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : const Icon(
-                        Icons.send,
+            if (widget.sikayet.kapandiMi)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 40),
+                child: Row(
+                  children: [
+                    Icon(Icons.lock_outline, color: Colors.grey),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Bu şikayet çözüldüğü için yeni yorum ve oy alınmıyor.',
+                        style: TextStyle(color: Colors.grey),
                       ),
-                label: Text(
-                  _yorumGonderiliyor
-                      ? 'Gönderiliyor...'
-                      : 'Yorum Gönder',
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              const Text(
+                'Yorum Yaz',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _yorumController,
+                minLines: 2,
+                maxLines: 5,
+                maxLength: 1000,
+                decoration: const InputDecoration(
+                  hintText: 'Yorumunuzu yazın...',
+                  border: OutlineInputBorder(),
                 ),
               ),
-            ),
-            const SizedBox(height: 40),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 48,
+                child: ElevatedButton.icon(
+                  onPressed: _yorumGonderiliyor ? null : _yorumGonder,
+                  icon: _yorumGonderiliyor
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.send),
+                  label: Text(
+                    _yorumGonderiliyor ? 'Gönderiliyor...' : 'Yorum Gönder',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 40),
+            ],
           ],
         ),
       ),

@@ -74,8 +74,7 @@ class _TaslakBannerState extends State<TaslakBanner> {
     if (!mounted) return;
     setState(() {
       _sending = false;
-      _message = error ??
-          (sent > 0 ? '$sent taslak gönderildi.' : null);
+      _message = error ?? (sent > 0 ? '$sent taslak gönderildi.' : null);
     });
     if (sent > 0) widget.onSent?.call();
   }

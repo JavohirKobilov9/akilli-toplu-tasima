@@ -17,6 +17,7 @@ class Kernel extends ConsoleKernel
     {
         $schedule->command('accounts:delete-expired-frozen')->dailyAt('03:00');
         $schedule->command('complaints:cleanup-orphan-media')->dailyAt('03:30');
+        $schedule->command('complaints:auto-close-resolved')->dailyAt('04:00');
     }
 
     /**

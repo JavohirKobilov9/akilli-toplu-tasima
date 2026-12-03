@@ -7,3 +7,9 @@
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
 .legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 2px solid #fff; box-shadow: 0 0 0 1px #c9d3e3; }
 .error { background: #fdecea; color: #a5281e; border: 1px solid #f3c1bb; border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+.popup { display: flex; flex-direction: column; gap: 6px; max-width: 220px; font-size: 13px; }
+.popup p { margin: 0; }
+.popupActions { display: flex; gap: 12px; font-weight: 700; }
+.popupWarning { background: #fff4de; border: 1px solid #ffb23f; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; color: #142c4d; }
+.popupActions { align-items: center; flex-wrap: wrap; }
+.popup a.popupPrimary { background: #2465c7; color: #fff; border-radius: 6px; padding: 7px 14px; text-decoration: none; }

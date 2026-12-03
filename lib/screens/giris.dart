@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
 import '../services/auth_storage.dart';
-import 'misafir_sikayet.dart';
+import 'ana_sayfa.dart';
 
 class GirisSayfasi extends StatefulWidget {
   const GirisSayfasi({super.key});
@@ -128,10 +128,11 @@ class _GirisSayfasiState extends State<GirisSayfasi> {
     }
   }
 
+  // Girişsiz göz atma: harita pinleri, hatlar ve sefer saatleri.
   Future<void> _misafirSikayetAc() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => const MisafirSikayetSayfasi(),
+        builder: (context) => const AnaSayfa(misafir: true),
       ),
     );
   }
@@ -255,13 +256,14 @@ class _GirisSayfasiState extends State<GirisSayfasi> {
                     height: 52,
                     child: OutlinedButton.icon(
                       onPressed: _loading ? null : _misafirSikayetAc,
-                      icon: const Icon(Icons.report_outlined),
-                      label: const Text('Kayıt Olmadan Şikayet Et'),
+                      icon: const Icon(Icons.map_outlined),
+                      label: const Text('Giriş Yapmadan Göz At'),
                     ),
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Misafir şikayetinde e-posta doğrulaması zorunludur.',
+                    'Haritadaki pinleri, hatları ve sefer saatlerini görebilirsin. '
+                    'Şikayet okumak ve göndermek için giriş gerekir.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: Colors.grey),
                   ),

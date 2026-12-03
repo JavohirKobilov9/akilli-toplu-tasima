@@ -11,7 +11,11 @@ class LineController extends Controller
 {
     public function adminIndex()
     {
-        return response()->json(['success' => true, 'data' => Line::orderBy('code')->get()]);
+        // Sorumlu personel bilgisi (responsible_user_id + responsible{id,name}) yalnızca burada görünür.
+        $lines = Line::with('responsible:id,name')->orderBy('code')->get()
+            ->each->makeVisible('responsible_user_id');
+
+        return response()->json(['success' => true, 'data' => $lines]);
     }
 
     public function adminShow(Line $line)
@@ -85,7 +89,7 @@ public function adminUpdate(Request $request, Line $line)
 
     return response()->json([
         'success' => true,
-        'data' => $line->fresh(),
+        'data' => $line->fresh('responsible')->makeVisible('responsible_user_id'),
     ]);
 }
 

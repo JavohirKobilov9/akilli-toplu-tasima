@@ -15,12 +15,39 @@ class Sikayet {
   final String? kullaniciTelefon;
   final bool misafirMi;
   final bool kayitliMi;
+  final bool mesajlasilabilir;
+
+  // Çözüm: personelin notu ve kullanıcı onayının durumu (pending, confirmed, auto_closed).
+  final String? cozumNotu;
+  final String? cozumDurumu;
+
+  // Şikayet edene gösterilen resmi yanıt; moderatör adı yalnızca yönetici API'sinde gelir.
+  final String? resmiYanit;
+  final String? moderatorAdi;
+  final int? kullaniciId;
+
+  // Şikayetin hattından sorumlu belediye personeli (yalnızca yönetici API'sinde gelir).
+  final int? sorumluId;
+  final String? sorumluAdi;
   final bool sentetikMi;
 
   final double? latitude;
   final double? longitude;
   final String? mediaPath;
   final String? mediaType;
+  // Yalnızca "Çözülenler" sekmesinde gelir.
+  final DateTime? cozumTarihi;
+  final int? cozumGunu;
+  // "Ben de yaşıyorum" desteği.
+  final int destekSayisi;
+  final bool destekledimMi;
+  // Yalnızca personel listesinde: öncelik nedenleri (açık şikayetlerde).
+  final List<String> oncelikNedenleri;
+
+  bool get oncelikliMi => oncelikNedenleri.isNotEmpty;
+
+  /// Çözümü kapanmış (onay beklemeyen) şikayet yalnızca okunur.
+  bool get kapandiMi => durum == 'Çözüldü' && cozumDurumu != 'pending';
 
   bool get hasMedia => mediaPath?.trim().isNotEmpty == true;
 
@@ -69,11 +96,24 @@ class Sikayet {
     this.kullaniciTelefon,
     this.misafirMi = false,
     this.kayitliMi = false,
+    this.mesajlasilabilir = false,
+    this.cozumNotu,
+    this.cozumDurumu,
+    this.resmiYanit,
+    this.moderatorAdi,
+    this.kullaniciId,
+    this.sorumluId,
+    this.sorumluAdi,
     this.sentetikMi = false,
     this.latitude,
     this.longitude,
     this.mediaPath,
     this.mediaType,
+    this.cozumTarihi,
+    this.cozumGunu,
+    this.destekSayisi = 0,
+    this.destekledimMi = false,
+    this.oncelikNedenleri = const [],
   });
 
   factory Sikayet.fromJson(Map<String, dynamic> json) {
@@ -127,13 +167,29 @@ class Sikayet {
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
       kullaniciAdi: json['user_display_name']?.toString() ?? 'Kullanıcı',
+      cozumNotu: nullableText(json['resolution_note']),
+      cozumDurumu: nullableText(json['resolution_state']),
+      resmiYanit: nullableText(json['moderator_reply']),
+      moderatorAdi: nullableText(json['moderator_name']),
+      kullaniciId: int.tryParse('${json['user_id']}'),
+      sorumluId: int.tryParse('${json['responsible_id']}'),
+      sorumluAdi: nullableText(json['responsible_name']),
       kullaniciEmail: nullableText(json['user_email']),
       kullaniciTelefon: nullableText(json['user_phone']),
       misafirMi: json['is_guest'] == true,
       kayitliMi: json['user_id'] != null,
+      // Hesaplı sahip ya da takip kodu verilmiş misafir (yalnızca yönetici API'sinde gelir).
+      mesajlasilabilir: json['can_message'] == true || json['user_id'] != null,
       sentetikMi: json['is_synthetic'] == true,
       mediaPath: nullableText(json['media_path']),
       mediaType: nullableText(json['media_type']),
+      cozumTarihi: DateTime.tryParse('${json['resolved_on']}')?.toLocal(),
+      cozumGunu: int.tryParse('${json['resolution_days']}'),
+      destekSayisi: int.tryParse('${json['support_count']}') ?? 0,
+      destekledimMi: json['supported_by_me'] == true,
+      oncelikNedenleri: json['urgent_reasons'] is List
+          ? (json['urgent_reasons'] as List).map((e) => e.toString()).toList()
+          : const [],
       latitude: json['latitude'] != null
           ? double.tryParse(json['latitude'].toString())
           : null,

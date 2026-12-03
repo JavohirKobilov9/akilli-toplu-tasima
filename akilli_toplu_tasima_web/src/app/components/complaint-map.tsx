@@ -9,9 +9,22 @@ import styles from "./complaint-map.module.css";
 
 const BARTIN: [number, number] = [41.635, 32.337];
 
+// Yönetim panelindeki balon. Metin DOM ile eklenir (HTML olarak yorumlanmaz).
+function defaultPopup(c: MapComplaint) {
+  const popup = document.createElement("div");
+  const title = document.createElement("strong");
+  title.textContent = c.title ?? c.category;
+  const meta = document.createElement("div");
+  meta.textContent = [c.category, c.status, c.line?.code].filter(Boolean).join(" · ");
+  popup.append(title, meta);
+  return popup;
+}
+
 // Hem yönetim panelinde hem ana sayfada kullanılan harita: hat güzergâhları + hat renginde şikayet pinleri.
-export default function ComplaintMap({ complaints, lines, height = 560 }: {
+export default function ComplaintMap({ complaints, lines, height = 560, popupFor }: {
   complaints: MapComplaint[]; lines: AdminLine[]; height?: number;
+  // Verilirse pine dokununca açılan balonun içeriğini çağıran sayfa belirler.
+  popupFor?: (complaint: MapComplaint) => HTMLElement;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
@@ -68,13 +81,7 @@ export default function ComplaintMap({ complaints, lines, height = 560 }: {
         .filter((c) => c.latitude != null && c.longitude != null && (!lineF || c.line?.code === lineF))
         .forEach((c) => {
           const pos: [number, number] = [Number(c.latitude), Number(c.longitude)];
-          // Metin DOM ile eklenir (HTML olarak yorumlanmaz).
-          const popup = document.createElement("div");
-          const title = document.createElement("strong");
-          title.textContent = c.title;
-          const meta = document.createElement("div");
-          meta.textContent = `${c.category} · ${c.status}${c.line ? ` · ${c.line.code}` : ""}`;
-          popup.append(title, meta);
+          const popup = popupFor ? popupFor(c) : defaultPopup(c);
           L.circleMarker(pos, { radius: 8, color: "#fff", weight: 2, fillColor: lineColor(c.line?.code), fillOpacity: 0.95 })
             .bindPopup(popup)
             .addTo(layer);
@@ -84,7 +91,7 @@ export default function ComplaintMap({ complaints, lines, height = 560 }: {
       if (bounds.length > 0) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
       else map.setView(BARTIN, 12);
     })();
-  }, [ready, complaints, lines, lineF]);
+  }, [ready, complaints, lines, lineF, popupFor]);
 
   const usedCodes = [...new Set(complaints.map((c) => c.line?.code).filter((x): x is string => !!x))].sort();
   const located = complaints.filter((c) => c.latitude != null && c.longitude != null).length;

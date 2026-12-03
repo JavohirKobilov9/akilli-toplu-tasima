@@ -98,6 +98,65 @@ class FirebasePushService
         }
     }
 
+    /**
+     * Belediye personelinin (admin / super_admin) cihazlarına bildirim gönderir.
+     * Kullanıcıdan gelen yeni mesajı haber vermek için kullanılır; veritabanına bildirim kaydı yazılmaz
+     * (personel mesajı "Mesajlar" kutusunda rozetle görür).
+     */
+    public function sendToStaff(string $title, string $body, int $complaintId, ?array $userIds = null): void
+    {
+        $path = config('services.firebase.credentials');
+        $project = config('services.firebase.project_id');
+        if (!$path || !$project) {
+            return; // Firebase bağlanana kadar uygulama içi rozetler çalışır.
+        }
+
+        try {
+            // $userIds verilirse yalnızca o personele (hat sorumlusu), verilmezse tüm personele gider.
+            $query = DB::table('push_devices')
+                ->join('users', 'users.id', '=', 'push_devices.user_id')
+                ->whereIn('users.role', ['admin', 'super_admin'])
+                ->whereNull('users.disabled_at');
+            if ($userIds !== null) {
+                $query->whereIn('users.id', $userIds);
+            }
+            $devices = $query->get(['push_devices.id', 'push_devices.token']);
+            if ($devices->isEmpty()) {
+                return;
+            }
+
+            $accessToken = $this->accessToken($path, $project);
+            foreach ($devices as $device) {
+                $response = $this->httpClient()->withToken($accessToken)->post(
+                    'https://fcm.googleapis.com/v1/projects/' . rawurlencode($project) . '/messages:send',
+                    ['message' => [
+                        'token' => $device->token,
+                        'notification' => ['title' => $title, 'body' => $body],
+                        'data' => [
+                            'type' => 'staff_message',
+                            'complaint_id' => (string) $complaintId,
+                        ],
+                        'android' => ['priority' => 'high'],
+                        'apns' => ['payload' => ['aps' => ['sound' => 'default']]],
+                    ]]
+                );
+
+                $details = $response->json('error.details') ?? [];
+                $unregistered = collect($details)->contains(fn ($item) =>
+                    ($item['errorCode'] ?? null) === 'UNREGISTERED'
+                );
+                if ($unregistered) {
+                    DB::table('push_devices')->where('id', $device->id)->delete();
+                } elseif (!$response->successful() && $response->status() === 401) {
+                    Cache::forget('fcm-oauth:' . hash('sha256', $project . ':' . $path));
+                }
+            }
+        } catch (\Throwable $e) {
+            // Anahtar, cihaz tokenı veya kişisel içerik loglara yazılmaz.
+            Log::warning('FCM personel bildirimi gönderilemedi.', ['complaint_id' => $complaintId]);
+        }
+    }
+
     private function accessToken(string $path, string $project): string
     {
         return Cache::remember('fcm-oauth:' . hash('sha256', $project . ':' . $path), 3000, function () use ($path) {

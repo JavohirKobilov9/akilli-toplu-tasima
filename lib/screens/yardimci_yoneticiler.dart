@@ -6,7 +6,11 @@ import 'package:http/http.dart' as http;
 import '../services/api_service.dart';
 
 class YardimciYoneticilerSayfasi extends StatefulWidget {
-  const YardimciYoneticilerSayfasi({super.key});
+  /// true: Yönetici (düzenleme, yetki kaldırma ve kullanıcıyı personel yapma açık).
+  /// false: Belediye personeli (yalnızca listeyi görür ve yeni personel hesabı açar).
+  final bool yoneticiMi;
+
+  const YardimciYoneticilerSayfasi({super.key, this.yoneticiMi = false});
 
   @override
   State<YardimciYoneticilerSayfasi> createState() =>
@@ -56,11 +60,11 @@ class _YardimciYoneticilerSayfasiState
       if (items is List) {
         return items.whereType<Map<String, dynamic>>().toList();
       }
-      throw Exception('Yönetici listesi beklenen biçimde gelmedi.');
+      throw Exception('Moderatör listesi beklenen biçimde gelmedi.');
     }
 
     if (response.statusCode == 403) {
-      throw Exception('Bu listeyi yalnızca süper yönetici görebilir.');
+      throw Exception('Bu listeyi yalnızca başyönetici görebilir.');
     }
 
     if (response.statusCode == 401) {
@@ -69,7 +73,7 @@ class _YardimciYoneticilerSayfasiState
 
     throw Exception(
       data['message']?.toString() ??
-          'Yöneticiler alınamadı (HTTP ${response.statusCode}).',
+          'Moderatör listesi alınamadı (HTTP ${response.statusCode}).',
     );
   }
 
@@ -98,7 +102,7 @@ class _YardimciYoneticilerSayfasiState
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Yardımcı yönetici oluşturuldu.')),
+      const SnackBar(content: Text('Moderatör hesabı oluşturuldu.')),
     );
   }
 
@@ -117,11 +121,11 @@ class _YardimciYoneticilerSayfasiState
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Kullanıcı yeniden yardımcı yönetici yapıldı.')),
+      const SnackBar(content: Text('Kullanıcı moderatör yapıldı.')),
     );
   }
 
-  // Süper admin, yardımcı yöneticinin adını/e-postasını düzenler.
+  // Yönetici, personelin adını/e-postasını düzenler.
   Future<void> _yoneticiDuzenle(Map<String, dynamic> yonetici) async {
     final guncellendi = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
@@ -137,7 +141,7 @@ class _YardimciYoneticilerSayfasiState
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Yönetici bilgileri güncellendi.')),
+      const SnackBar(content: Text('Moderatör bilgileri güncellendi.')),
     );
   }
 
@@ -148,18 +152,18 @@ class _YardimciYoneticilerSayfasiState
     final id = yonetici['id'];
     if (id is! int) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Geçersiz yönetici ID bilgisi.')),
+        const SnackBar(content: Text('Geçersiz moderatör ID bilgisi.')),
       );
       return;
     }
 
-    final ad = yonetici['name']?.toString() ?? 'Bu yönetici';
+    final ad = yonetici['name']?.toString() ?? 'Bu moderatör';
     final onay = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Yöneticilik Yetkisini Kaldır'),
+        title: const Text('Moderatör Yetkisini Kaldır'),
         content: Text(
-          '$ad hesabının yöneticilik yetkisi kaldırılacak. '
+          '$ad hesabının moderatör yetkisi kaldırılacak. '
           'Hesap silinmeyecek, normal kullanıcı olarak kalacak. '
           'Açık oturumları kapatılacak. Devam edilsin mi?',
         ),
@@ -214,10 +218,10 @@ class _YardimciYoneticilerSayfasiState
         throw Exception('Oturum sona ermiş. Yeniden giriş yapın.');
       }
       if (response.statusCode == 403) {
-        throw Exception('Bu işlem için süper yönetici yetkisi gerekir.');
+        throw Exception('Bu işlem için başyönetici yetkisi gerekir.');
       }
       if (response.statusCode == 404) {
-        throw Exception('Yönetici bulunamadı veya yetkisi zaten kaldırılmış.');
+        throw Exception('Moderatör bulunamadı veya yetkisi zaten kaldırılmış.');
       }
 
       throw Exception(
@@ -240,10 +244,10 @@ class _YardimciYoneticilerSayfasiState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Yardımcı Yöneticiler'),
+        title: const Text('Moderatör Yönetimi'),
         actions: [
           IconButton(
-            tooltip: 'Yönetici Ekle',
+            tooltip: 'Moderatör Ekle',
             onPressed: _yoneticiEkle,
             icon: const Icon(Icons.person_add_alt_1),
           ),
@@ -294,38 +298,43 @@ class _YardimciYoneticilerSayfasiState
               padding: const EdgeInsets.all(16),
               children: [
                 Text(
-                  'Yardımcı yöneticiler (${yoneticiler.length})',
+                  'Moderatörler (${yoneticiler.length})',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Bu bölümde admin rolündeki hesapları görüntüleyebilirsiniz.',
+                Text(
+                  widget.yoneticiMi
+                      ? 'Bu bölümde moderatör hesaplarını yönetebilirsiniz.'
+                      : 'Moderatör hesaplarını yalnızca başyönetici yönetir. '
+                            'Bu ekranda yalnızca listeyi görebilirsiniz.',
                 ),
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   onPressed: _yoneticiEkle,
                   icon: const Icon(Icons.person_add_alt_1),
-                  label: const Text('Yardımcı Yönetici Ekle'),
+                  label: const Text('Moderatör Ekle'),
                 ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: _normalKullanicidanYoneticiSec,
-                  icon: const Icon(Icons.person_add_alt),
-                  label: const Text('Normal Kullanıcıyı Yönetici Yap'),
-                ),
+                if (widget.yoneticiMi) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _normalKullanicidanYoneticiSec,
+                    icon: const Icon(Icons.person_add_alt),
+                    label: const Text('Kullanıcıyı Moderatör Yap'),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 if (yoneticiler.isEmpty)
                   const Card(
                     child: Padding(
                       padding: EdgeInsets.all(20),
                       child: Text(
-                        'Henüz yardımcı yönetici bulunmuyor.',
+                        'Henüz moderatör bulunmuyor.',
                         textAlign: TextAlign.center,
                       ),
                     ),
                   ),
                 ...yoneticiler.map((yonetici) {
-                  final ad = yonetici['name']?.toString() ?? 'Adsız yönetici';
+                  final ad = yonetici['name']?.toString() ?? 'Adsız moderatör';
                   final eposta = yonetici['email']?.toString();
                   final durum = yonetici['status']?.toString() ?? 'Bilinmiyor';
                   final id = yonetici['id']?.toString() ?? '-';
@@ -346,6 +355,7 @@ class _YardimciYoneticilerSayfasiState
                           ),
                           isThreeLine: true,
                         ),
+                        if (widget.yoneticiMi)
                         Padding(
                           padding: const EdgeInsets.only(
                             left: 12,
@@ -381,7 +391,7 @@ class _YardimciYoneticilerSayfasiState
                 const SizedBox(height: 16),
                 const Text(
                   'Yetkisi kaldırılan kişilerin hesapları ve verileri korunur. '
-                  'Yönetici rolü normal kullanıcıya dönüştürülür.',
+                  'Moderatör yetkisi kaldırılır, hesap normal kullanıcıya döner.',
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -473,7 +483,7 @@ class _YardimciYoneticiEkleSayfasiState
         throw Exception('Oturum sona ermiş. Yeniden giriş yapın.');
       }
       if (response.statusCode == 403) {
-        throw Exception('Yardımcı yönetici eklemek için süper yönetici yetkisi gerekir.');
+        throw Exception('Moderatör eklemek için başyönetici yetkisi gerekir.');
       }
 
       String? validationError;
@@ -490,7 +500,7 @@ class _YardimciYoneticiEkleSayfasiState
       throw Exception(
         validationError ??
             data['message']?.toString() ??
-            'Yönetici oluşturulamadı (HTTP ${response.statusCode}).',
+            'Moderatör oluşturulamadı (HTTP ${response.statusCode}).',
       );
     } catch (e) {
       if (!mounted) return;
@@ -504,7 +514,7 @@ class _YardimciYoneticiEkleSayfasiState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Yardımcı Yönetici Ekle')),
+      appBar: AppBar(title: const Text('Moderatör Ekle')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -514,7 +524,7 @@ class _YardimciYoneticiEkleSayfasiState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'Yeni yönetici hesabı admin yetkisiyle oluşturulur.',
+                  'Yeni moderatör hesabı oluşturulur ve şikayetleri yönetebilir.',
                 ),
                 const SizedBox(height: 20),
                 TextFormField(
@@ -620,7 +630,7 @@ class _YardimciYoneticiEkleSayfasiState
                           )
                         : const Icon(Icons.person_add_alt_1),
                     label: Text(
-                      _kaydediliyor ? 'Kaydediliyor...' : 'Yardımcı Yönetici Oluştur',
+                      _kaydediliyor ? 'Kaydediliyor...' : 'Moderatör Oluştur',
                     ),
                   ),
                 ),
@@ -674,7 +684,7 @@ class _YardimciYoneticiDuzenleSayfasiState
 
     final id = widget.yonetici['id'];
     if (id is! int) {
-      setState(() => _hataMesaji = 'Geçersiz yönetici ID bilgisi.');
+      setState(() => _hataMesaji = 'Geçersiz moderatör ID bilgisi.');
       return;
     }
 
@@ -718,10 +728,10 @@ class _YardimciYoneticiDuzenleSayfasiState
         throw Exception('Oturum sona ermiş. Yeniden giriş yapın.');
       }
       if (response.statusCode == 403) {
-        throw Exception('Bu işlem için süper yönetici yetkisi gerekir.');
+        throw Exception('Bu işlem için başyönetici yetkisi gerekir.');
       }
       if (response.statusCode == 404) {
-        throw Exception('Yönetici bulunamadı veya yetkisi kaldırılmış.');
+        throw Exception('Moderatör bulunamadı veya yetkisi kaldırılmış.');
       }
 
       String? validationError;
@@ -738,7 +748,7 @@ class _YardimciYoneticiDuzenleSayfasiState
       throw Exception(
         validationError ??
             data['message']?.toString() ??
-            'Yönetici güncellenemedi (HTTP ${response.statusCode}).',
+            'Moderatör güncellenemedi (HTTP ${response.statusCode}).',
       );
     } catch (e) {
       if (!mounted) return;
@@ -752,7 +762,7 @@ class _YardimciYoneticiDuzenleSayfasiState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Yardımcı Yöneticiyi Düzenle')),
+      appBar: AppBar(title: const Text('Moderatörü Düzenle')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -763,7 +773,7 @@ class _YardimciYoneticiDuzenleSayfasiState
               children: [
                 const Text(
                   'Bu işlem yalnızca ad ve e-posta adresini değiştirir. '
-                  'Yönetici yetkisi ve mevcut şifre korunur.',
+                  'Moderatör yetkisi ve mevcut şifre korunur.',
                 ),
                 const SizedBox(height: 20),
                 TextFormField(
@@ -884,7 +894,7 @@ class _NormalKullanicidanYoneticiSecSayfasiState
       throw Exception('Kullanıcı listesi beklenen biçimde gelmedi.');
     }
     if (response.statusCode == 403) {
-      throw Exception('Bu işlem için süper yönetici yetkisi gerekir.');
+      throw Exception('Bu işlem için başyönetici yetkisi gerekir.');
     }
     if (response.statusCode == 401) {
       throw Exception('Oturum sona ermiş. Yeniden giriş yapın.');
@@ -914,9 +924,9 @@ class _NormalKullanicidanYoneticiSecSayfasiState
     final onay = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Yardımcı Yönetici Yap'),
+        title: const Text('Moderatör Yap'),
         content: Text(
-          '$ad hesabına yönetici yetkisi verilecek. '
+          '$ad hesabına moderatör yetkisi verilecek. '
           'Hesap, şifre ve şikayet kayıtları değişmeyecek. '
           'Kullanıcının tekrar giriş yapması gerekecek. Onaylıyor musunuz?',
         ),
@@ -927,7 +937,7 @@ class _NormalKullanicidanYoneticiSecSayfasiState
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Yönetici Yap'),
+            child: const Text('Moderatör Yap'),
           ),
         ],
       ),
@@ -963,7 +973,7 @@ class _NormalKullanicidanYoneticiSecSayfasiState
       }
 
       if (response.statusCode == 403) {
-        throw Exception('Bu işlem için süper yönetici yetkisi gerekir.');
+        throw Exception('Bu işlem için başyönetici yetkisi gerekir.');
       }
       if (response.statusCode == 401) {
         throw Exception('Oturum sona ermiş. Yeniden giriş yapın.');
@@ -974,7 +984,7 @@ class _NormalKullanicidanYoneticiSecSayfasiState
 
       throw Exception(
         data['message']?.toString() ??
-            'Yönetici yetkisi verilemedi (HTTP ${response.statusCode}).',
+            'Moderatör yetkisi verilemedi (HTTP ${response.statusCode}).',
       );
     } catch (e) {
       if (!mounted) return;
@@ -1031,7 +1041,7 @@ class _NormalKullanicidanYoneticiSecSayfasiState
               padding: const EdgeInsets.all(16),
               children: [
                 const Text(
-                  'Yardımcı yöneticiliği kaldırılmış hesaplar da burada görünür. '
+                  'Moderatör yetkisi kaldırılmış hesaplar da burada görünür. '
                   'Yalnızca aktif normal kullanıcılar listelenir.',
                 ),
                 const SizedBox(height: 12),
@@ -1039,7 +1049,7 @@ class _NormalKullanicidanYoneticiSecSayfasiState
                   const Card(
                     child: Padding(
                       padding: EdgeInsets.all(20),
-                      child: Text('Yönetici yapılabilecek aktif kullanıcı yok.'),
+                      child: Text('Moderatör yapılabilecek aktif kullanıcı yok.'),
                     ),
                   ),
                 ...kullanicilar.map((kullanici) {
@@ -1057,7 +1067,7 @@ class _NormalKullanicidanYoneticiSecSayfasiState
                         onPressed: _islemdekiKullaniciId != null
                             ? null
                             : () => _yoneticiYap(kullanici),
-                        child: const Text('Yönetici Yap'),
+                        child: const Text('Moderatör Yap'),
                       ),
                     ),
                   );

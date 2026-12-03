@@ -32,7 +32,7 @@
 .header nav a:hover { color: var(--accent); }
 .header nav a:hover::after { right: 0; }
 .account { display: flex; align-items: center; gap: 22px; }
-.account button { color: #43566c; background: none; border: 0; font-size: 12px; font-weight: 600; }
+.account a { color: #43566c; text-decoration: none; background: none; border: 0; font-size: 12px; font-weight: 600; }
 .account .signup { padding: 13px 20px; border: 1px solid #cfd6df; border-radius: 30px; display: flex; align-items: center; gap: 18px; color: #254b7d; }
 
 /* Hero */
@@ -268,7 +268,7 @@
   .logo > strong { font-size: 23px; }
   .logo small { font-size: 6px; margin-top: 6px; letter-spacing: 2px; }
   .account { gap: 11px; }
-  .account button { font-size: 10px; padding: 0; }
+  .account a { font-size: 10px; padding: 0; }
   .account .signup { font-size: 10px; padding: 10px 12px; gap: 7px; }
   .account .signup svg { width: 12px; }
   .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 18px; padding-bottom: 30px; }

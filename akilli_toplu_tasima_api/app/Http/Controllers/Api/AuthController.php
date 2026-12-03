@@ -42,6 +42,16 @@ class AuthController extends Controller
 
 {
 
+    // Her platformun kendi oturumu vardır.
+    private static function tokenName(?string $client): string
+    {
+        return match ($client) {
+            'web' => 'web-panel',
+            'site' => 'web-site',
+            default => 'flutter-token',
+        };
+    }
+
     private function normalizePhone(?string $phone): ?string
 
     {
@@ -220,6 +230,9 @@ class AuthController extends Controller
 
                 'required|string|min:6',
 
+            // Kaydın yapıldığı yer; web sitesi kaydının oturumu mobil oturumdan ayrıdır.
+            'client' => 'nullable|in:mobile,site',
+
         ]);
 
 
@@ -254,7 +267,7 @@ class AuthController extends Controller
 
         $token = $user
 
-            ->createToken('flutter-token')
+            ->createToken(self::tokenName($validated['client'] ?? null))
 
             ->plainTextToken;
 
@@ -287,6 +300,10 @@ class AuthController extends Controller
         'identifier' => 'required|string',
 
         'password' => 'required|string',
+
+        // Girişin nereden yapıldığı: web paneli ve mobil uygulama ayrı oturum tutar.
+        // web = yönetim paneli (yalnızca personel), site = web sitesi üye girişi.
+        'client' => 'nullable|in:web,mobile,site',
 
     ]);
 
@@ -408,6 +425,25 @@ class AuthController extends Controller
 
 
 
+    // Aşağıdaki iki denetim yalnızca doğru şifreden sonra yapılır (hesap bilgisi sızmaz)
+    // ve token üretilmeden, hesapta hiçbir şey değiştirilmeden önce çalışır.
+
+    // Başyöneticinin pasife aldığı hesap giriş yapamaz.
+    if ($user->disabled_at !== null) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Hesabınız pasife alınmış. Lütfen başyöneticiyle iletişime geçin.',
+        ], 403);
+    }
+
+    // Web paneline yalnızca moderatör (admin) ve başyönetici (super_admin) girebilir.
+    if (($validated['client'] ?? null) === 'web' && !$user->isAdmin()) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Bu panele giriş yetkiniz yok. Panel yalnızca moderatör ve yöneticiler içindir.',
+        ], 403);
+    }
+
     // Hesap dondurulmuşsa doğru şifreyle girişte yeniden aktifleştir.
     // 90 günlük süre aşılmışsa girişe izin verme.
     $accountReactivated = false;
@@ -443,13 +479,22 @@ class AuthController extends Controller
 
 
 
-    $user->tokens()->delete();
+    // Web ve mobil birbirinin oturumunu kapatmaz. Aynı platformda yeni giriş,
+    // o platformdaki eski oturumu kapatır (hesap başına en fazla bir web + bir mobil oturum).
+    // Personel web sitesinden giriş yaparsa yönetim paneline yönlendirilir; oturumu panel oturumudur.
+    $client = $validated['client'] ?? null;
+    if ($client === 'site' && $user->isAdmin()) {
+        $client = 'web';
+    }
+    $tokenName = self::tokenName($client);
+
+    $user->tokens()->where('name', $tokenName)->delete();
 
 
 
     $token = $user
 
-        ->createToken('flutter-token')
+        ->createToken($tokenName)
 
         ->plainTextToken;
 
@@ -1001,23 +1046,56 @@ $user->save();
 
 {
 
+    $user = $request->user();
+
+    // Telefon isteğe bağlıdır; gönderilirse kayıttakiyle aynı biçime getirilir.
+    $phoneSent = $request->exists('phone');
+    if ($phoneSent) {
+        $request->merge([
+            'phone' => $this->normalizePhone($request->input('phone')),
+        ]);
+    }
+
     $validated = $request->validate([
 
         'name' => 'required|string|min:2|max:255',
 
+        'phone' => [
+            'nullable',
+            'regex:/^5[0-9]{9}$/',
+            \Illuminate\Validation\Rule::unique('users', 'phone')->ignore($user->id),
+        ],
+
+        'current_password' => 'nullable|string',
+
+    ], [
+        'phone.regex' => 'Geçerli bir cep telefonu numarası girin (05XXXXXXXXX).',
+        'phone.unique' => 'Bu telefon numarası başka bir hesapta kullanılıyor.',
     ]);
 
+    $changes = ['name' => trim($validated['name'])];
 
+    // Telefon bir giriş bilgisidir: değiştirmek için mevcut şifre gerekir.
+    if ($phoneSent && ($validated['phone'] ?? null) !== $user->phone) {
 
-    $user = $request->user();
+        if (!Hash::check((string) ($validated['current_password'] ?? ''), $user->password)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Telefon numarasını değiştirmek için mevcut şifrenizi doğru girin.',
+            ], 422);
+        }
 
+        if (($validated['phone'] ?? null) === null && !$user->email) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hesabınızda e-posta olmadığı için telefon numarasını kaldıramazsınız.',
+            ], 422);
+        }
 
+        $changes['phone'] = $validated['phone'] ?? null;
+    }
 
-    $user->update([
-
-        'name' => trim($validated['name']),
-
-    ]);
+    $user->update($changes);
 
 
 

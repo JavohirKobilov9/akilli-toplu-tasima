@@ -24,6 +24,7 @@ class Complaint extends Model
 
     protected $casts = [
         'is_synthetic' => 'boolean',
+        'resolved_at' => 'datetime',
     ];
 
 
@@ -33,7 +34,71 @@ class Complaint extends Model
         'guest_email_verified_at',
         'guest_phone',
         'guest_phone_verified_at',
+        // Misafir takip kodunun özeti (kodun kendisi saklanmaz).
+        'guest_token_hash',
+        // Çözümü bildiren personelin kimliği herkese açık çıktıda görünmez.
+        'resolved_by',
+        // İlgilenen moderatörün kimliği de gizlidir; kullanıcı yalnızca resmi yanıtı görür.
+        'moderator_id',
     ];
+
+    // Topluluk listesinde ve haritada görünenler: reddedilmemiş ve kapanmamış olanlar.
+    // Çözüldü olanlar, kullanıcı onayı beklenirken görünür.
+    public function scopePubliclyListed($query)
+    {
+        return $query->where('complaints.status', '!=', 'Reddedildi')
+            ->where(function ($q) {
+                $q->where('complaints.status', '!=', 'Çözüldü')
+                    ->orWhere('complaints.resolution_state', 'pending');
+            });
+    }
+
+    // "Çözülenler" sekmesi: kapanmış çözümler (onaylanan, süre dolunca kapanan ve onay adımı
+    // olmayan eski kayıtlar). Onay bekleyenler hâlâ "Güncel"dedir.
+    public function scopeResolvedListed($query)
+    {
+        return $query->where('complaints.status', 'Çözüldü')
+            ->where(function ($q) {
+                $q->whereNull('complaints.resolution_state')
+                    ->orWhere('complaints.resolution_state', '!=', 'pending');
+            });
+    }
+
+    // Çözümü kapanmış şikayet yalnızca okunur: yeni yorum alınmaz.
+    public function isClosed(): bool
+    {
+        return $this->status === 'Çözüldü' && $this->resolution_state !== 'pending';
+    }
+
+    // Üyenin bu şikayeti açıp açamayacağı: personel, sahibi ya da topluluğa açık (güncel/çözülen) şikayet.
+    public function isVisibleTo(User $user): bool
+    {
+        return $user->isAdmin()
+            || ($this->user_id !== null && (int) $this->user_id === (int) $user->id)
+            || static::whereKey($this->id)->publiclyListed()->exists()
+            || static::whereKey($this->id)->resolvedListed()->exists();
+    }
+
+    // Hesabı olmayan kaydın listede görünen adı. Yalnızca sentetik veride üretilen ad gösterilir.
+    public function guestDisplayName(): string
+    {
+        return $this->is_synthetic && filled($this->guest_name) ? $this->guest_name : 'Misafir Kullanıcı';
+    }
+
+    public function moderator()
+    {
+        return $this->belongsTo(User::class, 'moderator_id');
+    }
+
+    // Hesapsız misafirin takip koduyla bu şikayetin sahibi olup olmadığı.
+    public function guestTokenMatches(?string $token): bool
+    {
+        return $this->user_id === null
+            && $this->guest_token_hash !== null
+            && is_string($token)
+            && $token !== ''
+            && hash_equals($this->guest_token_hash, hash('sha256', $token));
+    }
 
     public function user()
     {
@@ -48,6 +113,22 @@ class Complaint extends Model
     public function stop()
     {
         return $this->belongsTo(Stop::class);
+    }
+
+    // "Ben de yaşıyorum" diyerek bu şikayeti destekleyen üyeler.
+    public function supporters()
+    {
+        return $this->belongsToMany(User::class, 'complaint_supports')->withTimestamps();
+    }
+
+    // Personel panelindeki öncelik nedenleri (anahtar kelime + destek sayısı).
+    public function urgencyReasons(?int $supportCount = null): array
+    {
+        return \App\Support\ComplaintInsights::urgencyReasons(
+            $this->title,
+            $this->description,
+            $supportCount ?? (int) ($this->supporters_count ?? $this->supporters()->count()),
+        );
     }
 
     public function comments()

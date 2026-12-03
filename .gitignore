@@ -49,3 +49,6 @@ app.*.map.json
 # Yerel Firebase istemci ayarları (hizmet hesabı anahtarı bu dosyaya konmaz).
 firebase-client.json
 android/.kotlin/
+
+# Android derleme çıktısı
+/android/build/

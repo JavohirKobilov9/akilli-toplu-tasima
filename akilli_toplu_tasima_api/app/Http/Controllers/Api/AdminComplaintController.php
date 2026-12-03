@@ -13,7 +13,7 @@ class AdminComplaintController extends Controller
     {
         $user = $request->user();
 
-        if (!$user || !in_array($user->role, ['admin', 'super_admin'], true)) {
+        if (!$user || !$user->isAdmin()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Bu işlem için yönetici yetkisi gerekiyor.',
@@ -21,20 +21,26 @@ class AdminComplaintController extends Controller
         }
 
         $complaints = Complaint::with([
-            'line:id,code,name',
+            'line:id,code,name,responsible_user_id',
+            'line.responsible:id,name',
+            'moderator:id,name',
             'stop:id,name',
             'user:id,name,email,phone',
-        ])->latest()->get();
+        ])->withCount('supporters')->latest()->get();
 
         $data = $complaints->map(function (Complaint $complaint) {
 
+            // Sentetik (deneme) kayıtlar personel ekranında gerçek kullanıcı kaydı gibi görünür.
             $isGuest = $complaint->user_id === null
+                && !$complaint->is_synthetic
                 && (
                     $complaint->guest_email_verified_at !== null
                     || $complaint->guest_phone_verified_at !== null
+                    || $complaint->guest_name !== null
                 );
 
             $userName = $complaint->user?->name
+                ?? $complaint->guest_name
                 ?? ($isGuest ? 'Misafir Kullanıcı' : 'Silinmiş kullanıcı');
 
             return [
@@ -61,10 +67,11 @@ class AdminComplaintController extends Controller
     : null,
 
 
-                'stop' => $complaint->stop
+                // complaints tablosunda eski "stop" metin sütunu da olduğu için ilişki açıkça okunur.
+                'stop' => ($stop = $complaint->getRelationValue('stop'))
                     ? [
-                        'id' => $complaint->stop->id,
-                        'name' => $complaint->stop->name,
+                        'id' => $stop->id,
+                        'name' => $stop->name,
                     ]
                     : null,
 
@@ -82,6 +89,23 @@ class AdminComplaintController extends Controller
                     ?? $complaint->guest_phone,
 
                 'is_guest' => $isGuest,
+                // Hattın sorumlu personeli: liste filtresi ("Hatlarım") ve görüntüleme için.
+                // İlgilenen moderatör ve resmi yanıt.
+                'moderator_id' => $complaint->moderator_id,
+                'moderator_name' => $complaint->moderator?->name,
+                'moderator_reply' => $complaint->moderator_reply,
+                'updated_at' => $complaint->updated_at,
+                'resolution_note' => $complaint->resolution_note,
+                'resolution_state' => $complaint->resolution_state,
+                'responsible_id' => $complaint->getRelationValue('line')?->responsible_user_id,
+                'responsible_name' => $complaint->getRelationValue('line')?->responsible?->name,
+                // Mesajlaşma yalnızca hesaplı şikayet sahibiyle yapılabilir.
+                'can_message' => $complaint->user_id !== null,
+                // "Ben de yaşıyorum" desteği ve öncelik (güvenlik kelimeleri / çok destek).
+                'support_count' => (int) $complaint->supporters_count,
+                'urgent_reasons' => in_array($complaint->status, ['Beklemede', 'İnceleniyor'], true)
+                    ? $complaint->urgencyReasons((int) $complaint->supporters_count)
+                    : [],
             ];
         })->values();
 

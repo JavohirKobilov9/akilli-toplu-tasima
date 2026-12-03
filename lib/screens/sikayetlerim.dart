@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../models/sikayet.dart';
 import '../services/api_service.dart';
+import '../widgets/sikayet_arama.dart';
 import '../widgets/taslak_banner.dart';
+import 'sohbet.dart';
 import 'sikayet_detay.dart';
 
 class SikayetlerimSayfasi extends StatefulWidget {
@@ -17,17 +19,45 @@ class _SikayetlerimSayfasiState extends State<SikayetlerimSayfasi> {
 
   late Future<List<Sikayet>> _sikayetler;
 
+  // Belediyeden gelen okunmamış mesaj sayıları: {şikayetId: sayı}
+  Map<int, int> _okunmamis = {};
+
   @override
   void initState() {
     super.initState();
 
     _sikayetler = _apiService.getMyComplaints();
+    _okunmamisYukle();
   }
 
   void _yenile() {
     setState(() {
       _sikayetler = _apiService.getMyComplaints();
     });
+    _okunmamisYukle();
+  }
+
+  Future<void> _okunmamisYukle() async {
+    try {
+      final sayilar = await _apiService.getUnreadMessageCounts();
+      if (mounted) setState(() => _okunmamis = sayilar);
+    } catch (_) {
+      // Rozet gösterilemezse liste yine çalışır.
+    }
+  }
+
+  Future<void> _mesajlaraGit(Sikayet sikayet) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SohbetSayfasi(
+          complaintId: sikayet.id,
+          baslik: sikayet.baslik,
+          personelMi: false,
+        ),
+      ),
+    );
+    if (mounted) _okunmamisYukle();
   }
 
   Future<void> _detayaGit(Sikayet sikayet) async {
@@ -100,6 +130,8 @@ class _SikayetlerimSayfasiState extends State<SikayetlerimSayfasi> {
       case 'Çözüldü':
         return Colors.green;
 
+      case 'Reddedildi':
+        return Colors.red;
       default:
         return Colors.blueGrey;
     }
@@ -124,6 +156,49 @@ class _SikayetlerimSayfasiState extends State<SikayetlerimSayfasi> {
     );
   }
 
+  String _arama = '';
+  String _durumFiltresi = 'Tümü';
+
+  Widget _filtreAlani(int sonucSayisi) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SikayetAramaKutusu(onChanged: (v) => setState(() => _arama = v)),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final durum in const [
+                  'Tümü',
+                  'Beklemede',
+                  'İnceleniyor',
+                  'Çözüldü',
+                  'Reddedildi',
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(durum),
+                      selected: _durumFiltresi == durum,
+                      onSelected: (_) => setState(() => _durumFiltresi = durum),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (sonucSayisi == 0)
+            const Padding(
+              padding: EdgeInsets.only(top: 16),
+              child: Center(child: Text('Bu filtrelerde şikayet bulunamadı.')),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _liste() {
     return FutureBuilder<List<Sikayet>>(
       future: _sikayetler,
@@ -138,11 +213,20 @@ class _SikayetlerimSayfasiState extends State<SikayetlerimSayfasi> {
           );
         }
 
-        final sikayetler = snapshot.data ?? [];
+        final tumu = snapshot.data ?? [];
 
-        if (sikayetler.isEmpty) {
+        if (tumu.isEmpty) {
           return const Center(child: Text('Henüz şikayetiniz bulunmuyor.'));
         }
+
+        // Arama ve durum filtresi (çözülenler burada durur, herkese açık listelerden çıkar).
+        final sikayetler = tumu
+            .where(
+              (s) =>
+                  (_durumFiltresi == 'Tümü' || s.durum == _durumFiltresi) &&
+                  sikayetAramaEslesir(s, _arama),
+            )
+            .toList();
 
         return RefreshIndicator(
           onRefresh: () async {
@@ -150,9 +234,10 @@ class _SikayetlerimSayfasiState extends State<SikayetlerimSayfasi> {
           },
           child: ListView.builder(
             padding: const EdgeInsets.all(16),
-            itemCount: sikayetler.length,
+            itemCount: sikayetler.length + 1,
             itemBuilder: (context, index) {
-              final sikayet = sikayetler[index];
+              if (index == 0) return _filtreAlani(sikayetler.length);
+              final sikayet = sikayetler[index - 1];
 
               return Card(
                 margin: const EdgeInsets.only(bottom: 14),
@@ -218,6 +303,14 @@ class _SikayetlerimSayfasiState extends State<SikayetlerimSayfasi> {
                             Chip(label: Text('Hat ${sikayet.hat}')),
                             if (sikayet.durak.isNotEmpty)
                               Chip(label: Text(sikayet.durak)),
+                            // Personel çözüm bildirdi; şikayet edenin onayı bekleniyor.
+                            if (sikayet.durum == 'Çözüldü' &&
+                                sikayet.cozumDurumu == 'pending')
+                              Chip(
+                                avatar: const Icon(Icons.hourglass_top, size: 16),
+                                label: const Text('Onayınız bekleniyor'),
+                                backgroundColor: Colors.orange.shade100,
+                              ),
                           ],
                         ),
 
@@ -236,6 +329,17 @@ class _SikayetlerimSayfasiState extends State<SikayetlerimSayfasi> {
                                   color: Colors.grey,
                                 ),
                               ),
+                            ),
+
+                            TextButton.icon(
+                              onPressed: () => _mesajlaraGit(sikayet),
+                              icon: Badge(
+                                isLabelVisible:
+                                    (_okunmamis[sikayet.id] ?? 0) > 0,
+                                label: Text('${_okunmamis[sikayet.id] ?? 0}'),
+                                child: const Icon(Icons.chat_bubble_outline),
+                              ),
+                              label: const Text('Mesajlar'),
                             ),
 
                             TextButton.icon(

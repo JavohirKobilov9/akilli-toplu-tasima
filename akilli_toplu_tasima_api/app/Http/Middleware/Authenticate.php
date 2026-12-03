@@ -14,7 +14,8 @@ class Authenticate extends Middleware
      */
     protected function redirectTo($request)
     {
-        if (! $request->expectsJson()) {
+        // API istekleri yönlendirilmez; 401 döner (bkz. App\Exceptions\Handler).
+        if (! $request->expectsJson() && ! $request->is('api/*')) {
             return route('login');
         }
     }

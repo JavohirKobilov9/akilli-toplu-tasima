@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../models/line.dart';
 import '../models/stop.dart';
 import '../services/api_service.dart';
 import '../services/draft_service.dart';
+import '../widgets/destek.dart';
 
 
 
@@ -51,6 +53,10 @@ class _SikayetOlusturSayfasiState
 
   String? _secilenKategori;
 
+  // Başlık/açıklamaya göre önerilen kategori: (kategori, anahtar kelime).
+  (String, String)? _onerilenKategori;
+  Timer? _oneriZamanlayici;
+
   bool _loading = false;
   bool _hatlarYukleniyor = true;
   bool _duraklarYukleniyor = false;
@@ -70,10 +76,32 @@ class _SikayetOlusturSayfasiState
     super.initState();
     _hatlariGetir();
     _otomatikKonumAl();
+    _baslikController.addListener(_kategoriOnerisiPlanla);
+    _aciklamaController.addListener(_kategoriOnerisiPlanla);
+  }
+
+  // Yazma bitince (0,6 sn) sunucudan kategori önerisi istenir.
+  void _kategoriOnerisiPlanla() {
+    _oneriZamanlayici?.cancel();
+    _oneriZamanlayici = Timer(const Duration(milliseconds: 600), () async {
+      final metin =
+          '${_baslikController.text} ${_aciklamaController.text}'.trim();
+      if (metin.length < 4) {
+        if (mounted) setState(() => _onerilenKategori = null);
+        return;
+      }
+      try {
+        final oneri = await _apiService.kategoriOner(metin);
+        if (mounted) setState(() => _onerilenKategori = oneri);
+      } catch (_) {
+        // Öneri isteğe bağlıdır; hata kullanıcıya gösterilmez.
+      }
+    });
   }
 
   @override
   void dispose() {
+    _oneriZamanlayici?.cancel();
     _baslikController.dispose();
     _aciklamaController.dispose();
     super.dispose();
@@ -552,6 +580,8 @@ void _medyayiKaldir() {
                 const SizedBox(height: 16),
 
                 DropdownButtonFormField<String>(
+                  // Öneri uygulanınca alanın yeni değeri göstermesi için.
+                  key: ValueKey(_secilenKategori),
                   initialValue:
                       _secilenKategori,
                   decoration:
@@ -587,6 +617,39 @@ void _medyayiKaldir() {
                     return null;
                   },
                 ),
+
+                if (_onerilenKategori != null &&
+                    _onerilenKategori!.$1 != _secilenKategori)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.lightbulb_outline,
+                          size: 18,
+                          color: Color(0xFF1A4F9C),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Önerilen: ${_onerilenKategori!.$1} '
+                            '("${_onerilenKategori!.$2}")',
+                            style: const TextStyle(
+                              color: Color(0xFF1A4F9C),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => setState(
+                            () => _secilenKategori =
+                                _onerilenKategori!.$1,
+                          ),
+                          child: const Text('Uygula'),
+                        ),
+                      ],
+                    ),
+                  ),
 
                 const SizedBox(height: 16),
 
@@ -710,6 +773,14 @@ void _medyayiKaldir() {
                 ],
 
                 const SizedBox(height: 16),
+
+                BenzerSikayetlerKarti(
+                  hatId: _secilenHat?.id,
+                  kategori: _secilenKategori,
+                  durakId: _secilenDurak?.id,
+                  latitude: _latitude,
+                  longitude: _longitude,
+                ),
 
                 if (_konumAliniyor)
                   Container(

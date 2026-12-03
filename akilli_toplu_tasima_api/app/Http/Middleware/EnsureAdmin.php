@@ -11,14 +11,8 @@ class EnsureAdmin
     {
         $user = $request->user();
 
-        if (
-            !$user ||
-            !in_array(
-                $user->role,
-                ['admin', 'super_admin'],
-                true
-            )
-        ) {
+        // isAdmin(): moderatör (admin) ya da başyönetici (super_admin) ve pasif değil.
+        if (!$user || !$user->isAdmin()) {
             return response()->json([
                 'success' => false,
                 'message' =>

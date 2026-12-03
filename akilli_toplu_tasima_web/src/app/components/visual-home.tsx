@@ -55,7 +55,7 @@ export default function VisualHome() {
 
   return <div className={styles.page}>
     <div className={styles.topline}><div className={styles.shell}><span><i /> 74 · BARTIN’IN YOLCU PLATFORMU</span><span>Çok yakında yayında</span></div></div>
-    <header className={styles.header}><div className={styles.shell}><Logo /><nav aria-label="Ana menü">{menu.map(item => <a key={item.href} href={item.href}>{item.label}</a>)}</nav><div className={styles.account}><button disabled>Giriş yap</button><button disabled className={styles.signup}>Kayıt ol <ArrowUpRight size={16} /></button></div></div></header>
+    <header className={styles.header}><div className={styles.shell}><Logo /><nav aria-label="Ana menü">{menu.map(item => <a key={item.href} href={item.href}>{item.label}</a>)}</nav><div className={styles.account}><a href="/sikayetler">Giriş yap</a><a href="/sikayetler?kayit=1" className={styles.signup}>Kayıt ol <ArrowUpRight size={16} /></a></div></div></header>
 
     <main>
       <section className={`${styles.hero} ${styles.shell}`} aria-labelledby="visual-title">

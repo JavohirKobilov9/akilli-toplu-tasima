@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/sikayet.dart';
 import '../services/api_service.dart';
+import '../widgets/analiz_bolumu.dart';
 
 class SuperAdminAnalizSayfasi extends StatefulWidget {
   const SuperAdminAnalizSayfasi({super.key});
@@ -45,10 +46,10 @@ class _SuperAdminAnalizSayfasiState extends State<SuperAdminAnalizSayfasi> {
         _veriler = veriler;
         _tumHatlar = hatAdlari;
         if (_hat != null &&
-    !hatAdlari.contains(_hat) &&
-    !veriler.any((s) => s.hat == _hat)) {
-  _hat = null;
-}
+            !hatAdlari.contains(_hat) &&
+            !veriler.any((s) => s.hat == _hat)) {
+          _hat = null;
+        }
 
         _yukleniyor = false;
       });
@@ -200,6 +201,7 @@ class _SuperAdminAnalizSayfasiState extends State<SuperAdminAnalizSayfasi> {
       'Beklemede': veriler.where((s) => s.durum == 'Beklemede').length,
       'İnceleniyor': veriler.where((s) => s.durum == 'İnceleniyor').length,
       'Çözüldü': veriler.where((s) => s.durum == 'Çözüldü').length,
+      'Reddedildi': veriler.where((s) => s.durum == 'Reddedildi').length,
     };
     return Scaffold(
       appBar: AppBar(
@@ -234,6 +236,14 @@ class _SuperAdminAnalizSayfasiState extends State<SuperAdminAnalizSayfasi> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                // Sunucunun hesapladığı trend ve çözüm süreleri.
+                const AnalizBolumu(),
+                const Divider(height: 32),
+                Text(
+                  'Şikayet dağılımı',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: _veriTuru,
                   decoration: const InputDecoration(

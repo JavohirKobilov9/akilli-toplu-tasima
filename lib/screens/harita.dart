@@ -8,9 +8,12 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../models/line.dart';
+import '../utils/hat_renkleri.dart';
 import '../models/sikayet.dart';
 import '../models/stop.dart';
 import '../services/api_service.dart';
+import '../widgets/sure_filtresi.dart';
+import '../widgets/giris_gerekli.dart';
 
 class HaritaScreen extends StatefulWidget {
   const HaritaScreen({super.key});
@@ -23,6 +26,8 @@ class _HaritaScreenState extends State<HaritaScreen> {
   final ApiService _apiService = ApiService();
 
   List<Sikayet> _sikayetler = [];
+  // Girişsiz ziyaretçide yalnızca pin verisi vardır; içerik gösterilmez.
+  bool _yalnizcaPin = false;
   List<Line> _hatlar = [];
   List<Stop> _brt25Duraklari = [];
 
@@ -41,6 +46,8 @@ class _HaritaScreenState extends State<HaritaScreen> {
 
   String? _secilenKategori;
   String? _secilenHat;
+  // Pinlerin zaman aralığı: 'all' | 'day' | 'week' | 'month'
+  String _sure = 'all';
   String? _hata;
 
   static const _brtKodlari = {
@@ -62,7 +69,12 @@ class _HaritaScreenState extends State<HaritaScreen> {
       .replaceAll(RegExp(r'\s+'), ' ');
 
   String _hatAnahtari(String ad) {
-    final temizAd = ad.trim();
+    var temizAd = ad.trim();
+    // Pin verisinde yalnızca hat kodu gelir; menüdeki "kod - ad" etiketiyle eşleştirilir.
+    final kodlaEslesen = _hatlar.where((hat) => hat.code == temizAd).toList();
+    if (kodlaEslesen.length == 1) {
+      temizAd = '$temizAd - ${kodlaEslesen.single.name}';
+    }
     // complaint.line bir ad veya BRT kodu içerebilir.
     final kod = RegExp(
       r'^BRT\s*(20|21|22|23|24|25)(?=$|[\s:()–—-])',
@@ -83,34 +95,7 @@ class _HaritaScreenState extends State<HaritaScreen> {
   }
 
   // Her BRT hattı için ayrı pin rengi.
-  static const _hatRenkleri = <String, Color>{
-    'BRT01': Color(0xFFE53935),
-    'BRT02': Color(0xFF1E88E5),
-    'BRT03': Color(0xFF43A047),
-    'BRT04': Color(0xFFFB8C00),
-    'BRT05': Color(0xFF8E24AA),
-    'BRT06': Color(0xFF00ACC1),
-    'BRT07': Color(0xFFD81B60),
-    'BRT08': Color(0xFF7CB342),
-    'BRT09': Color(0xFF5E35B1),
-    'BRT10': Color(0xFFF4511E),
-    'BRT11': Color(0xFF00897B),
-    'BRT12': Color(0xFF3949AB),
-    'BRT13': Color(0xFFAFB42B),
-    'BRT14': Color(0xFF6D4C41),
-    'BRT15': Color(0xFF039BE5),
-    'BRT16': Color(0xFFF9A825),
-    'BRT17': Color(0xFFAD1457),
-    'BRT18': Color(0xFF2E7D32),
-    'BRT19': Color(0xFF546E7A),
-    'BRT20': Color(0xFF0D47A1),
-    'BRT21': Color(0xFF9E9D24),
-    'BRT22': Color(0xFF00695C),
-    'BRT23': Color(0xFF6A1B9A),
-    'BRT24': Color(0xFFFF8A80),
-    'BRT25': Color(0xFF9575CD),
-    'BRT26': Color(0xFFA1887F),
-  };
+  static const _hatRenkleri = hatRenkleri;
 
   // "BRT05 - ..." gibi bir metinden ya da hat adından BRT kodunu bulur.
   // (Filtre anahtarı olan _hatAnahtari yalnızca BRT20-25'i tanıdığı için
@@ -157,12 +142,22 @@ class _HaritaScreenState extends State<HaritaScreen> {
 
   Future<void> _sikayetleriGetir() async {
     try {
-      final sikayetler = await _apiService.getSikayetler();
+      List<Sikayet> sikayetler;
+      var yalnizcaPin = false;
+      final token = await _apiService.getToken();
+      try {
+        if (token == null || token.isEmpty) throw const OturumGerekli();
+        sikayetler = await _apiService.getSikayetler(sure: _sure);
+      } on OturumGerekli {
+        sikayetler = await _apiService.getHaritaPinleri(sure: _sure);
+        yalnizcaPin = true;
+      }
 
       if (!mounted) return;
 
       setState(() {
         _sikayetler = sikayetler;
+        _yalnizcaPin = yalnizcaPin;
         _hata = null;
         _yukleniyor = false;
       });
@@ -325,6 +320,10 @@ class _HaritaScreenState extends State<HaritaScreen> {
   // --------------------------------------------------
 
   void _sikayetDetayGoster(Sikayet sikayet) {
+    if (_yalnizcaPin) {
+      girisGerekliGoster(context);
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -337,9 +336,8 @@ class _HaritaScreenState extends State<HaritaScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  sikayet.sentetikMi || sikayet.misafirMi
-                      ? 'Misafir Kullanıcı'
-                      : sikayet.kullaniciAdi,
+                  // Görünen adı sunucu belirler (misafirde "Misafir Kullanıcı").
+                  sikayet.kullaniciAdi,
                   style: const TextStyle(
                     color: Colors.blue,
                     fontWeight: FontWeight.bold,
@@ -456,25 +454,8 @@ class _HaritaScreenState extends State<HaritaScreen> {
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(left: 8, right: 8, bottom: 10),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 12,
-        runSpacing: 4,
-        children: [
-          for (final e in _hatRenkleri.entries)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.location_pin, color: e.value, size: 20),
-                const SizedBox(width: 2),
-                Text(e.key, style: const TextStyle(fontSize: 11)),
-              ],
-            ),
-        ],
-      ),
-    );
+    // Pin görünümünde açıklama yok: hat renkleri hat seçme menüsünde gösterilir.
+    return const SizedBox.shrink();
   }
 
   // --------------------------------------------------
@@ -565,9 +546,14 @@ class _HaritaScreenState extends State<HaritaScreen> {
     ];
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Harita ($gosterilenSikayetSayisi)',
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        // Dar ekranda sayı kesilmesin diye başlık sığacak kadar küçülür.
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Harita ($gosterilenSikayetSayisi)',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          ),
         ),
         actions: [
           IconButton(
@@ -592,9 +578,22 @@ class _HaritaScreenState extends State<HaritaScreen> {
               ...hatlar.map(
                 (hat) => PopupMenuItem<String>(
                   value: hat,
-                  child: Text(
-                    hatEtiketleri[hat]!,
-                    overflow: TextOverflow.ellipsis,
+                  child: Row(
+                    children: [
+                      // Pinlerle aynı renkte yuvarlak simge
+                      Icon(
+                        Icons.circle,
+                        size: 16,
+                        color: _hatRengi(hatEtiketleri[hat]!),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          hatEtiketleri[hat]!,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -637,9 +636,29 @@ class _HaritaScreenState extends State<HaritaScreen> {
             },
           ),
         ],
+        // Yalnızca yoğunluk görünümünde küçük bir açıklama çubuğu gösterilir.
+        // Zaman aralığı çipleri; yoğunluk görünümünde altında açıklama çubuğu.
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(42),
-          child: _haritaAciklamasi(),
+          preferredSize: Size.fromHeight(_yogunlukGorunumu ? 94 : 52),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: SureCipleri(
+                  secili: _sure,
+                  onChanged: (sure) {
+                    if (sure == _sure) return;
+                    setState(() {
+                      _sure = sure;
+                      _yukleniyor = true;
+                    });
+                    _sikayetleriGetir();
+                  },
+                ),
+              ),
+              if (_yogunlukGorunumu) _haritaAciklamasi(),
+            ],
+          ),
         ),
       ),
 

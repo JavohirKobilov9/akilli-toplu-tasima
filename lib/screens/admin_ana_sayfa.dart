@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -5,11 +6,21 @@ import 'package:http/http.dart' as http;
 
 import '../models/sikayet.dart';
 import '../services/api_service.dart';
+import '../services/push_notification_service.dart';
 import '../widgets/complaint_media.dart';
 import 'sikayet_konum.dart';
+import '../widgets/dahili_notlar.dart';
+import '../widgets/resmi_yanit.dart';
+import '../widgets/sikayet_arama.dart';
+import '../widgets/sikayet_gecmisi.dart';
+import '../widgets/sure_filtresi.dart';
+import 'mesaj_kutusu.dart';
+import 'sohbet.dart';
 import 'yardimci_yoneticiler.dart';
 import 'harita.dart';
+import 'hat_sorumlulari.dart';
 import 'hat_yonetimi.dart';
+import 'puan_rozetler.dart';
 import 'super_admin_analiz.dart';
 
 class AdminAnaSayfa extends StatefulWidget {
@@ -25,6 +36,7 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
   late Future<List<Sikayet>> _sikayetlerFuture;
   String _rol = 'admin';
   String _kullaniciAdi = '';
+  Map<int, int> _okunmamis = {};
   bool _cikisYapiliyor = false;
 
   // Hem admin hem de super_admin bu durum filtrelerini kullanabilir.
@@ -33,13 +45,52 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
     'Beklemede',
     'İnceleniyor',
     'Çözüldü',
+    'Reddedildi',
   ];
   String _secilenFiltre = 'Tümü';
+  String _arama = '';
+  // Şikayetin geldiği zaman: 'all' | 'day' | 'week' | 'month'
+  String _sure = 'all';
+  // Yalnızca öncelikli (acil kelime ya da çok destek alan) şikayetler.
+  bool _sadeceOncelikli = false;
+
+  int? _kullaniciId;
+  // true: yalnızca sorumlu olduğum ve sorumlusu olmayan hatların şikayetleri.
+  bool _sadeceBenimHatlarim = false;
+
+  Timer? _yenilemeZamanlayicisi;
 
   @override
   void initState() {
     super.initState();
     _sikayetlerFuture = _verileriGetir();
+
+    // Personelin cihazı da bildirim alabilsin (kullanıcıdan gelen yeni mesajlar).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) PushNotificationService.instance.start();
+    });
+    PushNotificationService.instance.changes.addListener(_okunmamisYenile);
+    // Okunmamış mesaj rozeti birkaç on saniyede bir kendiliğinden güncellenir.
+    _yenilemeZamanlayicisi = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _okunmamisYenile(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _yenilemeZamanlayicisi?.cancel();
+    PushNotificationService.instance.changes.removeListener(_okunmamisYenile);
+    super.dispose();
+  }
+
+  Future<void> _okunmamisYenile() async {
+    try {
+      final sayilar = await _apiService.getUnreadMessageCounts();
+      if (mounted) setState(() => _okunmamis = sayilar);
+    } catch (_) {
+      // Rozet güncellenemezse mevcut değer kalır.
+    }
   }
 
   Future<List<Sikayet>> _verileriGetir() async {
@@ -52,8 +103,19 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
       throw Exception('Bu sayfa için yönetici yetkisi gerekiyor.');
     }
 
+    // İlk açılışta personel kendi hatlarını, yönetici tüm şikayetleri görür.
+    final ilkAcilis = _kullaniciId == null;
     _rol = rol;
+    _kullaniciId = int.tryParse('${kullanici['id']}');
+    if (ilkAcilis) _sadeceBenimHatlarim = rol == 'admin';
     _kullaniciAdi = kullanici['name']?.toString() ?? '';
+
+    // Okunmamış mesaj sayıları alınamazsa liste yine de açılır.
+    try {
+      _okunmamis = await _apiService.getUnreadMessageCounts();
+    } catch (_) {
+      _okunmamis = {};
+    }
     return _apiService.getAdminSikayetler();
   }
 
@@ -71,13 +133,14 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
     _yenile();
   }
 
-  // Yardımcı yöneticiler yalnızca süper yöneticiye gösterilir.
+  // Personel hesaplarını yalnızca başyönetici yönetir (API de aynı kuralı uygular).
   Future<void> _yardimciYoneticileriAc() async {
     if (_rol != 'super_admin') return;
 
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => const YardimciYoneticilerSayfasi(),
+        builder: (context) =>
+            YardimciYoneticilerSayfasi(yoneticiMi: _rol == 'super_admin'),
       ),
     );
   }
@@ -86,16 +149,22 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
   Future<void> _sikayetDetayiniAc(Sikayet sikayet) async {
     final guncellendi = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (context) => _AdminSikayetDetaySayfasi(sikayet: sikayet),
+        builder: (context) => _AdminSikayetDetaySayfasi(
+          sikayet: sikayet,
+          yoneticiMi: _rol == 'super_admin',
+        ),
       ),
     );
 
-    if (!mounted || guncellendi != true) return;
+    if (!mounted) return;
 
+    // Mesajlaşmadan dönünce okunmamış sayıları da yenile.
     _yenile();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Şikayet durumu güncellendi.')),
-    );
+    if (guncellendi == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Şikayet durumu güncellendi.')),
+      );
+    }
   }
 
   Future<void> _cikisYap() async {
@@ -121,7 +190,7 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
     return Expanded(
       child: Card(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
           child: Column(
             children: [
               Text(
@@ -132,10 +201,15 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                etiket,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12),
+              // Dar kartta kelime bölünmesin: tek satır, gerekirse küçülür.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  etiket,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             ],
           ),
@@ -148,7 +222,7 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Yönetici Paneli'),
+        title: const Text('Belediye Paneli'),
         actions: [
           IconButton(
             tooltip: 'Profil',
@@ -209,11 +283,22 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
           final cozulmus = sikayetler
               .where((sikayet) => sikayet.durum == 'Çözüldü')
               .length;
-          final filtrelenmisSikayetler = _secilenFiltre == 'Tümü'
-              ? sikayetler
-              : sikayetler
-                    .where((sikayet) => sikayet.durum == _secilenFiltre)
-                    .toList();
+          final reddedilen = sikayetler
+              .where((sikayet) => sikayet.durum == 'Reddedildi')
+              .length;
+          final filtrelenmisSikayetler = sikayetler
+              .where(
+                (sikayet) =>
+                    (_secilenFiltre == 'Tümü' ||
+                        sikayet.durum == _secilenFiltre) &&
+                    (!_sadeceBenimHatlarim ||
+                        sikayet.sorumluId == null ||
+                        sikayet.sorumluId == _kullaniciId) &&
+                    sureIcinde(sikayet.tarih.toLocal(), _sure) &&
+                    (!_sadeceOncelikli || sikayet.oncelikliMi) &&
+                    sikayetAramaEslesir(sikayet, _arama),
+              )
+              .toList();
 
           return RefreshIndicator(
             onRefresh: () async {
@@ -224,10 +309,11 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               children: [
+                // Kullanıcı bilgisi: rol adı belediye çalışanlarına göre.
                 ListTile(
                   leading: const Icon(Icons.admin_panel_settings),
                   title: Text(
-                    _rol == 'super_admin' ? 'Süper Yönetici' : 'Yönetici',
+                    _rol == 'super_admin' ? 'Başyönetici' : 'Moderatör',
                   ),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,74 +324,143 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
                   ),
                 ),
 
-                const SizedBox(height: 12),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.map_outlined, color: Colors.blue),
-                    title: const Text('Şikayet Haritası'),
-                    subtitle: const Text(
-                      'Hat güzergâhlarını ve şikayet konumlarını görüntüle',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (context) => const HaritaScreen(),
+                // Araçlar: iki sütunlu kısa yollar.
+                const SizedBox(height: 8),
+                Text('Araçlar', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                LayoutBuilder(
+                  builder: (context, kutu) {
+                    final genislik = (kutu.maxWidth - 10) / 2;
+                    Widget arac(
+                      IconData ikon,
+                      String baslik,
+                      VoidCallback ac, {
+                      int rozet = 0,
+                    }) {
+                      return SizedBox(
+                        width: genislik,
+                        child: Card(
+                          margin: EdgeInsets.zero,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: ac,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 16,
+                              ),
+                              child: Row(
+                                children: [
+                                  Badge(
+                                    isLabelVisible: rozet > 0,
+                                    label: Text(rozet > 99 ? '99+' : '$rozet'),
+                                    child: Icon(ikon, color: Colors.indigo),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      baslik,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                       );
-                    },
-                  ),
+                    }
+
+                    return Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        arac(
+                          Icons.map_outlined,
+                          'Şikayet Haritası',
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (context) => const HaritaScreen(),
+                            ),
+                          ),
+                        ),
+                        arac(
+                          Icons.bar_chart,
+                          'Analizler',
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (context) =>
+                                  const SuperAdminAnalizSayfasi(),
+                            ),
+                          ),
+                        ),
+                        // Kullanıcılarla yazışmalar; okunmamış mesaj sayısı rozetle.
+                        arac(Icons.forum_outlined, 'Mesajlar', () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  const MesajKutusuSayfasi(personelMi: true),
+                            ),
+                          );
+                          if (mounted) _yenile();
+                        }, rozet: _okunmamis.values.fold(0, (a, b) => a + b)),
+                        arac(
+                          Icons.workspace_premium_outlined,
+                          'Puan ve Rozetler',
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => PuanRozetlerSayfasi(
+                                yoneticiMi: _rol == 'super_admin',
+                              ),
+                            ),
+                          ),
+                        ),
+                        arac(
+                          Icons.route_outlined,
+                          'Hat Yönetimi',
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const HatYonetimiSayfasi(),
+                            ),
+                          ),
+                        ),
+                        // Personel hesaplarını yalnızca başyönetici yönetir.
+                        if (_rol == 'super_admin')
+                          arac(
+                            Icons.supervisor_account_outlined,
+                            'Moderatör Yönetimi',
+                            _yardimciYoneticileriAc,
+                          ),
+                        // Hangi personelin hangi hatlara baktığını yalnızca Yönetici belirler.
+                        if (_rol == 'super_admin')
+                          arac(
+                            Icons.alt_route,
+                            'Hat Sorumluları',
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const HatSorumlulariSayfasi(),
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
 
-                const SizedBox(height: 12),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.bar_chart, color: Colors.blue),
-                    title: const Text('Şikayet Analizleri'),
-                    subtitle: const Text(
-                      'Hat, kategori ve aylık şikayet istatistikleri',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (context) => const SuperAdminAnalizSayfasi(),
-                        ),
-                      );
-                    },
-                  ),
+                const SizedBox(height: 20),
+                Text(
+                  'Şikayet Durumu',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.route_outlined),
-                    title: const Text('Hat Yönetimi'),
-                    subtitle: const Text('Hat bilgilerini görüntüle ve düzenle'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => const HatYonetimiSayfasi()),
-                    ),
-                  ),
-                ),
-                if (_rol == 'super_admin') ...[
-                  const SizedBox(height: 12),
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.supervisor_account_outlined),
-                      title: const Text('Yardımcı Yöneticiler'),
-                      subtitle: const Text(
-                        'Admin hesaplarını ve durumlarını görüntüle',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: _yardimciYoneticileriAc,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     _sayac('Beklemede', bekleyen),
                     _sayac('İnceleniyor', incelenen),
                     _sayac('Çözüldü', cozulmus),
+                    _sayac('Reddedildi', reddedilen),
                   ],
                 ),
                 const SizedBox(height: 20),
@@ -314,6 +469,29 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 12),
+                SikayetAramaKutusu(
+                  onChanged: (v) => setState(() => _arama = v),
+                ),
+                const SizedBox(height: 8),
+                // Hangi şikayetler: kendi hatlarım (+ sorumlusuz hatlar) ya da hepsi.
+                Row(
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Hatlarım'),
+                      selected: _sadeceBenimHatlarim,
+                      onSelected: (_) =>
+                          setState(() => _sadeceBenimHatlarim = true),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: const Text('Tüm hatlar'),
+                      selected: !_sadeceBenimHatlarim,
+                      onSelected: (_) =>
+                          setState(() => _sadeceBenimHatlarim = false),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 // Küçük telefon ekranlarında sekmeler yatay kaydırılabilir.
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -324,6 +502,7 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
                         'Beklemede' => bekleyen,
                         'İnceleniyor' => incelenen,
                         'Çözüldü' => cozulmus,
+                        'Reddedildi' => reddedilen,
                         _ => sikayetler.length,
                       };
                       return Padding(
@@ -342,11 +521,34 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                // Şikayetin geldiği zaman
+                SureCipleri(
+                  secili: _sure,
+                  onChanged: (s) => setState(() => _sure = s),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilterChip(
+                    avatar: const Icon(Icons.priority_high, size: 18),
+                    label: Text(
+                      'Yalnızca öncelikliler '
+                      '(${sikayetler.where((s) => s.oncelikliMi).length})',
+                    ),
+                    selected: _sadeceOncelikli,
+                    showCheckmark: false,
+                    onSelected: (v) => setState(() => _sadeceOncelikli = v),
+                  ),
+                ),
+                SonucSayisi(
+                  sureSayiMetni(filtrelenmisSikayetler.length, _sure),
+                ),
                 if (filtrelenmisSikayetler.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
-                      _secilenFiltre == 'Tümü'
+                      _sure != 'all'
+                          ? '${sureCumlesi[_sure]} bu filtrelerde şikayet yok.'
+                          : _secilenFiltre == 'Tümü'
                           ? 'Henüz şikayet bulunmuyor.'
                           : '$_secilenFiltre durumunda şikayet bulunmuyor.',
                       textAlign: TextAlign.center,
@@ -356,22 +558,50 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
                   (sikayet) => Card(
                     child: ListTile(
                       title: Text(sikayet.baslik),
-                      subtitle: Text(
-                        '${sikayet.hat}\n'
-                        '${sikayet.kategori} • ${sikayet.durum}',
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${sikayet.hat}'
+                            '${sikayet.sorumluAdi != null ? '  •  Sorumlu: ${sikayet.sorumluAdi}' : ''}\n'
+                            '${sikayet.kategori} • ${sikayet.durum}'
+                            '${sikayet.destekSayisi > 0 ? ' • ${sikayet.destekSayisi} destek' : ''}',
+                          ),
+                          if (sikayet.oncelikliMi)
+                            Container(
+                              margin: const EdgeInsets.only(top: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFDECEA),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                '⚠ Öncelikli · '
+                                '${sikayet.oncelikNedenleri.join(', ')}',
+                                style: const TextStyle(
+                                  color: Color(0xFFA3271B),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                       isThreeLine: true,
                       leading: const Icon(Icons.assignment_outlined),
-                      trailing: const Icon(Icons.chevron_right),
+                      // Okunmamış kullanıcı mesajı varsa rozet gösterilir.
+                      trailing: (_okunmamis[sikayet.id] ?? 0) > 0
+                          ? Badge(
+                              label: Text('${_okunmamis[sikayet.id]}'),
+                              child: const Icon(Icons.chat_bubble_outline),
+                            )
+                          : const Icon(Icons.chevron_right),
                       onTap: () => _sikayetDetayiniAc(sikayet),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Kullanıcıyla özel mesajlaşma ve gelişmiş analizler '
-                  'sonraki adımlarda eklenecek.',
-                  textAlign: TextAlign.center,
                 ),
               ],
             ),
@@ -385,9 +615,13 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
 // Şikayet detay ve durum düzenleme ekranı.
 // Ayrı bir route veya başka dosya değiştirmek gerekmez.
 class _AdminSikayetDetaySayfasi extends StatefulWidget {
-  const _AdminSikayetDetaySayfasi({required this.sikayet});
+  const _AdminSikayetDetaySayfasi({
+    required this.sikayet,
+    this.yoneticiMi = false,
+  });
 
   final Sikayet sikayet;
+  final bool yoneticiMi;
 
   @override
   State<_AdminSikayetDetaySayfasi> createState() =>
@@ -396,18 +630,30 @@ class _AdminSikayetDetaySayfasi extends StatefulWidget {
 
 class _AdminSikayetDetaySayfasiState extends State<_AdminSikayetDetaySayfasi> {
   final ApiService _apiService = ApiService();
-  static const List<String> _durumlar = ['Beklemede', 'İnceleniyor', 'Çözüldü'];
+  static const List<String> _tanimliDurumlar = [
+    'Beklemede',
+    'İnceleniyor',
+    'Çözüldü',
+    'Reddedildi',
+  ];
+
+  // Sunucudan tanınmayan bir durum gelirse listeye eklenir; yanlışlıkla
+  // "Beklemede" gibi gösterilip üzerine yazılmaz.
+  late final List<String> _durumlar = [
+    ..._tanimliDurumlar,
+    if (!_tanimliDurumlar.contains(widget.sikayet.durum)) widget.sikayet.durum,
+  ];
 
   late String _secilenDurum;
   bool _kaydediliyor = false;
   String? _hataMesaji;
+  String? _guncelYanit;
 
   @override
   void initState() {
     super.initState();
-    _secilenDurum = _durumlar.contains(widget.sikayet.durum)
-        ? widget.sikayet.durum
-        : 'Beklemede';
+    _secilenDurum = widget.sikayet.durum;
+    _guncelYanit = widget.sikayet.resmiYanit;
   }
 
   String _tarihMetni(DateTime tarih) {
@@ -418,12 +664,101 @@ class _AdminSikayetDetaySayfasiState extends State<_AdminSikayetDetaySayfasi> {
         '${iki(yerel.hour)}:${iki(yerel.minute)}';
   }
 
+  // Çözüm notu ve ret gerekçesi penceresi: yazılan metin şikayet edene gösterilir.
+  Future<String?> _metinIste({
+    required String baslik,
+    required String aciklama,
+    required String ornek,
+    required String onayMetni,
+    String baslangic = '',
+  }) async {
+    final controller = TextEditingController(text: baslangic);
+    String? hata;
+    final sonuc = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialog) => AlertDialog(
+          title: Text(baslik),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(aciklama),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                maxLines: 4,
+                maxLength: 500,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  hintText: ornek,
+                  errorText: hata,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Vazgeç'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final metin = controller.text.trim();
+                if (metin.length < 5) {
+                  setDialog(() => hata = 'En az 5 karakter yazın.');
+                  return;
+                }
+                Navigator.pop(context, metin);
+              },
+              child: Text(onayMetni),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    return sonuc;
+  }
+
   Future<void> _durumuKaydet() async {
     if (_kaydediliyor) return;
 
     if (_secilenDurum == widget.sikayet.durum) {
       Navigator.of(context).pop(false);
       return;
+    }
+
+    // Çözüldü işaretlerken kullanıcıya gösterilecek bir çözüm notu yazılır.
+    String? cozumNotu;
+    if (_secilenDurum == 'Çözüldü') {
+      // Daha önce yazılmış resmi yanıt çözüm notu olarak hazır gelir.
+      final yanit = _guncelYanit ?? '';
+      cozumNotu = await _metinIste(
+        baslik: 'Çözüm notu',
+        aciklama:
+            'Ne yapıldı? Bu not şikayet edene gösterilir; kullanıcı '
+            'sorunun çözüldüğünü onaylar ya da şikayeti yeniden açar.',
+        ornek: 'Örn: Hat sorumlusu uyarıldı, sefer saatleri düzeltildi.',
+        onayMetni: 'Çözüldü olarak kaydet',
+        baslangic: yanit.length > 500 ? yanit.substring(0, 500) : yanit,
+      );
+      if (cozumNotu == null || !mounted) return;
+    }
+
+    // Reddetmek için şikayet edene gösterilecek gerekçe zorunludur.
+    String? retGerekcesi;
+    if (_secilenDurum == 'Reddedildi') {
+      retGerekcesi = await _metinIste(
+        baslik: 'Ret gerekçesi',
+        aciklama:
+            'Bu gerekçe şikayet edene gösterilir. Reddedilen şikayet '
+            'herkese açık listeden çıkar.',
+        ornek: 'Örn: Aynı konuda daha önce kayıt açılmış.',
+        onayMetni: 'Reddet',
+      );
+      if (retGerekcesi == null || !mounted) return;
     }
 
     setState(() {
@@ -446,7 +781,11 @@ class _AdminSikayetDetaySayfasiState extends State<_AdminSikayetDetaySayfasi> {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $token',
         },
-        body: jsonEncode({'status': _secilenDurum}),
+        body: jsonEncode({
+          'status': _secilenDurum,
+          'resolution_note': ?cozumNotu,
+          'moderator_reply': ?retGerekcesi,
+        }),
       );
 
       if (response.statusCode == 200) {
@@ -558,6 +897,23 @@ class _AdminSikayetDetaySayfasiState extends State<_AdminSikayetDetaySayfasi> {
 
                       _bilgiSatiri('Tarih', _tarihMetni(sikayet.tarih)),
                       _bilgiSatiri('Mevcut durum', sikayet.durum),
+                      _bilgiSatiri(
+                        'İlgilenen',
+                        sikayet.moderatorAdi ?? 'Henüz kimse işlem yapmadı',
+                      ),
+                      if (sikayet.cozumNotu != null)
+                        _bilgiSatiri('Çözüm notu', sikayet.cozumNotu!),
+                      if (sikayet.durum == 'Çözüldü' &&
+                          sikayet.cozumDurumu != null)
+                        _bilgiSatiri(
+                          'Kullanıcı onayı',
+                          switch (sikayet.cozumDurumu) {
+                            'pending' => 'Bekleniyor',
+                            'confirmed' => 'Onayladı',
+                            'auto_closed' => '7 gün yanıt gelmedi, kapandı',
+                            _ => '-',
+                          },
+                        ),
                       const Divider(height: 26),
                       Text(
                         'Açıklama',
@@ -568,6 +924,56 @@ class _AdminSikayetDetaySayfasiState extends State<_AdminSikayetDetaySayfasi> {
                     ],
                   ),
                 ),
+              ),
+              const SizedBox(height: 16),
+              // Resmi yanıt: şikayet eden görür (aşağıdaki dahili notlardan farklıdır).
+              ResmiYanitDuzenleyici(
+                complaintId: sikayet.id,
+                mevcutYanit: _guncelYanit,
+                onSaved: (yanit) => setState(() => _guncelYanit = yanit),
+              ),
+              const SizedBox(height: 16),
+              // Şikayet geçmişi: durum değişiklikleri ve değiştiren moderatör.
+              // Yanıt kaydedilince geçmiş yeniden yüklenir.
+              SikayetGecmisi(
+                key: ValueKey(_guncelYanit),
+                complaintId: sikayet.id,
+              ),
+              const SizedBox(height: 16),
+              // Şikayet sahibiyle özel mesajlaşma (yalnızca hesaplı kullanıcılar).
+              Card(
+                child: sikayet.mesajlasilabilir
+                    ? ListTile(
+                        leading: const Icon(Icons.chat_bubble_outline),
+                        title: const Text('Şikayet Sahibiyle Mesajlaş'),
+                        subtitle: const Text(
+                          'Şikayetle ilgili bilgi iste veya sonucu bildir',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => SohbetSayfasi(
+                              complaintId: sikayet.id,
+                              baslik: sikayet.baslik,
+                              personelMi: true,
+                            ),
+                          ),
+                        ),
+                      )
+                    : const ListTile(
+                        leading: Icon(Icons.chat_bubble_outline),
+                        title: Text('Mesajlaşma yok'),
+                        subtitle: Text(
+                          'Bu şikayet için mesajlaşma yapılamaz (eski misafir şikayeti).',
+                        ),
+                      ),
+              ),
+              const SizedBox(height: 16),
+              // Dahili notlar: yalnızca personel görür; şikayet edene ve misafire gösterilmez.
+              DahiliNotlar(
+                complaintId: sikayet.id,
+                yoneticiMi: widget.yoneticiMi,
               ),
               const SizedBox(height: 16),
               Card(
@@ -661,4 +1067,3 @@ class _AdminSikayetDetaySayfasiState extends State<_AdminSikayetDetaySayfasi> {
     );
   }
 }
-

@@ -15,6 +15,8 @@ class CommentController extends Controller
         Request $request,
         Complaint $complaint
     ) {
+        // Yorumları yalnızca üyeler okuyabilir; kullanıcının kendi tepkisi ayrıca döner.
+        abort_unless($complaint->isVisibleTo($request->user()), 404);
         $userId = $request->user()->id;
 
         $comments = ComplaintComment::where(
@@ -25,6 +27,10 @@ class CommentController extends Controller
                 'user:id,name',
 
                 'reactions' => function ($query) use ($userId) {
+                    if ($userId === null) {
+                        $query->whereRaw('1 = 0');
+                        return;
+                    }
                     $query->where(
                         'user_id',
                         $userId
@@ -64,9 +70,11 @@ class CommentController extends Controller
 
                     'user' => [
                         'id' =>
-                            $comment->user->id,
+                            $comment->user?->id,
                         'name' =>
-                            $comment->user->name,
+                            $comment->user?->name
+                            ?? $comment->guest_name
+                            ?? 'Misafir Kullanıcı',
                     ],
 
                     'like_count' =>
@@ -101,6 +109,10 @@ class CommentController extends Controller
             'comment' =>
                 'required|string|min:1|max:1000',
         ]);
+
+        abort_unless($complaint->isVisibleTo($request->user()), 404);
+        // Çözümü kapanmış şikayetler yalnızca okunur.
+        abort_if($complaint->isClosed(), 403, 'Çözülen şikayetlere yorum yazılamaz.');
 
         $commentText = trim(
             $validated['comment']
@@ -165,6 +177,51 @@ class CommentController extends Controller
         ], 201);
     }
 
+    // Hesapsız misafir yorumu: "Misafir Kullanıcı" adıyla eklenir.
+    public function guestStore(
+        Request $request,
+        Complaint $complaint
+    ) {
+        $validated = $request->validate([
+            'comment' => 'required|string|min:1|max:1000',
+        ]);
+
+        $commentText = trim($validated['comment']);
+
+        if ($this->containsForbiddenLanguage($commentText)) {
+            return response()->json([
+                'success' => false,
+                'message' =>
+                    'Yorumunuzda uygun olmayan ifadeler bulunmaktadır. Lütfen yorumunuzu düzenleyiniz.',
+            ], 422);
+        }
+
+        $comment = new ComplaintComment();
+        $comment->complaint_id = $complaint->id;
+        $comment->user_id = null;
+        $comment->guest_name = 'Misafir Kullanıcı';
+        $comment->comment = $commentText;
+        $comment->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Yorum başarıyla eklendi.',
+            'data' => [
+                'id' => $comment->id,
+                'complaint_id' => $comment->complaint_id,
+                'comment' => $comment->comment,
+                'user' => [
+                    'id' => null,
+                    'name' => $comment->guest_name,
+                ],
+                'like_count' => 0,
+                'dislike_count' => 0,
+                'my_reaction' => null,
+                'created_at' => $comment->created_at,
+            ],
+        ], 201);
+    }
+
     // YouTube tarzı Like / Dislike
     public function react(
         Request $request,
@@ -174,6 +231,10 @@ class CommentController extends Controller
             'reaction' =>
                 'required|in:like,dislike',
         ]);
+
+        $target = $comment->complaint()->first();
+        abort_unless($target && $target->isVisibleTo($request->user()), 404);
+        abort_if($target->isClosed(), 403, 'Çözülen şikayetlerde beğeni kapalıdır.');
 
         $userId = $request->user()->id;
         $newReaction =

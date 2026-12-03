@@ -4,14 +4,20 @@ import 'dart:async';
 
 import '../services/api_service.dart';
 import '../services/push_notification_service.dart';
+import '../widgets/giris_gerekli.dart';
 
 import 'harita.dart';
+import 'mesaj_kutusu.dart';
 import 'sefer_saatleri.dart';
 import 'topluluk_sikayetleri.dart';
 import 'yakin_duraklar.dart';
 
 class AnaSayfa extends StatefulWidget {
-  const AnaSayfa({super.key});
+  /// Giriş yapmadan göz atma modu: harita pinleri, hatlar, sefer saatleri ve duraklar.
+  /// Şikayet içeriği ve şikayet gönderme giriş gerektirir.
+  final bool misafir;
+
+  const AnaSayfa({super.key, this.misafir = false});
 
   @override
   State<AnaSayfa> createState() => _AnaSayfaState();
@@ -20,6 +26,7 @@ class AnaSayfa extends StatefulWidget {
 class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
   int _seciliIndex = 0;
   int _unreadCount = 0;
+  int _unreadMessages = 0;
   bool _checkingNotifications = false;
   Timer? _notificationTimer;
 
@@ -27,6 +34,8 @@ class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Misafirin bildirimi/oturumu olmadığı için bildirim kontrolü yapılmaz.
+    if (widget.misafir) return;
     PushNotificationService.instance.changes.addListener(_refreshNotifications);
     _refreshNotifications();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -41,7 +50,7 @@ class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.resumed && !widget.misafir) {
       _refreshNotifications();
       PushNotificationService.instance.start();
     }
@@ -53,6 +62,16 @@ class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
     try {
       final result = await ApiService().getNotifications();
       if (mounted) setState(() => _unreadCount = result['unread_count'] as int);
+
+      // Belediyeden gelen okunmamış mesajların toplamı ("Mesajlarım" kartı rozeti).
+      try {
+        final mesajlar = await ApiService().getUnreadMessageCounts();
+        if (mounted) {
+          setState(
+            () => _unreadMessages = mesajlar.values.fold(0, (a, b) => a + b),
+          );
+        }
+      } catch (_) {}
     } catch (_) {
       // Liste ekranı bağlantı hatasında yeniden deneme sunar.
     } finally {
@@ -79,6 +98,12 @@ class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
     }
 
     if (index == 1) {
+      // Misafirin "Şikayetlerim" ekranı yok; ikinci sekme giriş sayfasına gider.
+      if (widget.misafir) {
+        _girisSayfasinaDon();
+        return;
+      }
+
       setState(() {
         _seciliIndex = 1;
       });
@@ -93,6 +118,23 @@ class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
     }
   }
 
+  // Misafir, giriş ekranından geldiği için "Giriş yap" ona geri döndürür.
+  void _girisSayfasinaDon() {
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+    } else {
+      Navigator.pushNamed(context, '/giris');
+    }
+  }
+
+  void _sikayetOlustur() {
+    if (widget.misafir) {
+      girisGerekliGoster(context);
+    } else {
+      Navigator.pushNamed(context, '/sikayet-olustur');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -101,27 +143,35 @@ class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
           'Akıllı Toplu Taşıma',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Bildirimler',
-            onPressed: () async {
-              await Navigator.pushNamed(context, '/bildirimler');
-              if (mounted) _refreshNotifications();
-            },
-            icon: Badge(
-              isLabelVisible: _unreadCount > 0,
-              label: Text(_unreadCount > 99 ? '99+' : '$_unreadCount'),
-              child: const Icon(Icons.notifications_outlined),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Profil',
-            onPressed: () {
-              Navigator.pushNamed(context, '/profil');
-            },
-            icon: const Icon(Icons.person_outline),
-          ),
-        ],
+        actions: widget.misafir
+            ? [
+                TextButton.icon(
+                  onPressed: _girisSayfasinaDon,
+                  icon: const Icon(Icons.login),
+                  label: const Text('Giriş yap'),
+                ),
+              ]
+            : [
+                IconButton(
+                  tooltip: 'Bildirimler',
+                  onPressed: () async {
+                    await Navigator.pushNamed(context, '/bildirimler');
+                    if (mounted) _refreshNotifications();
+                  },
+                  icon: Badge(
+                    isLabelVisible: _unreadCount > 0,
+                    label: Text(_unreadCount > 99 ? '99+' : '$_unreadCount'),
+                    child: const Icon(Icons.notifications_outlined),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Profil',
+                  onPressed: () {
+                    Navigator.pushNamed(context, '/profil');
+                  },
+                  icon: const Icon(Icons.person_outline),
+                ),
+              ],
       ),
 
       body: SingleChildScrollView(
@@ -178,25 +228,44 @@ class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
             _MenuCard(
               icon: Icons.report_problem_outlined,
               title: 'Şikayet Oluştur',
-              description: 'Yaşadığın ulaşım sorununu bildir.',
-              onTap: () {
-                Navigator.pushNamed(context, '/sikayet-olustur');
-              },
+              description: widget.misafir
+                  ? 'Şikayet göndermek için giriş yap ya da kayıt ol.'
+                  : 'Yaşadığın ulaşım sorununu bildir.',
+              onTap: _sikayetOlustur,
             ),
-
-            const SizedBox(height: 12),
 
             // BENİM ŞİKAYETLERİM
-            _MenuCard(
-              icon: Icons.list_alt,
-              title: 'Şikayetlerim',
-              description:
-                  'Sadece kendi gönderdiğin '
-                  'şikayetleri görüntüle.',
-              onTap: () {
-                Navigator.pushNamed(context, '/sikayetlerim');
-              },
-            ),
+            if (!widget.misafir) ...[
+              const SizedBox(height: 12),
+              _MenuCard(
+                icon: Icons.list_alt,
+                title: 'Şikayetlerim',
+                description: 'Sadece kendi gönderdiğin şikayetleri görüntüle.',
+                onTap: () => Navigator.pushNamed(context, '/sikayetlerim'),
+              ),
+            ],
+
+            // MESAJLARIM (hesaplı kullanıcı): belediyeyle yazıştığı şikayetler
+            if (!widget.misafir) ...[
+              const SizedBox(height: 12),
+              _MenuCard(
+                icon: Icons.chat_bubble_outline,
+                title: 'Mesajlarım',
+                badge: _unreadMessages,
+                description:
+                    'Belediye personeliyle şikayetlerin hakkında yazış.',
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          const MesajKutusuSayfasi(personelMi: false),
+                    ),
+                  );
+                  if (mounted) _refreshNotifications();
+                },
+              ),
+            ],
 
             const SizedBox(height: 12),
 
@@ -204,11 +273,14 @@ class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
             _MenuCard(
               icon: Icons.groups_outlined,
               title: 'Topluluk Şikayetleri',
-              description:
-                  'Diğer kullanıcıların '
-                  'şikayetlerini gör, yorum yap '
-                  've beğen.',
+              description: widget.misafir
+                  ? 'Şikayetleri okumak için giriş yap.'
+                  : 'Diğer kullanıcıların şikayetlerini gör, yorum yap ve beğen.',
               onTap: () {
+                if (widget.misafir) {
+                  girisGerekliGoster(context);
+                  return;
+                }
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -223,9 +295,9 @@ class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
             // SEFER SAATLERİ
             _MenuCard(
               icon: Icons.schedule_outlined,
-              title: 'Sefer Saatleri',
+              title: 'Hatlar ve Sefer Saatleri',
               description:
-                  'Bartın güzergahlarının sefer '
+                  'Hatları, durakları ve sefer '
                   'saatlerini görüntüle.',
               onTap: () {
                 Navigator.push(
@@ -281,16 +353,16 @@ class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _seciliIndex,
         onDestinationSelected: _sayfaDegistir,
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
             label: 'Ana Sayfa',
           ),
           NavigationDestination(
-            icon: Icon(Icons.list_alt_outlined),
-            selectedIcon: Icon(Icons.list_alt),
-            label: 'Şikayetlerim',
+            icon: Icon(widget.misafir ? Icons.login : Icons.list_alt_outlined),
+            selectedIcon: Icon(widget.misafir ? Icons.login : Icons.list_alt),
+            label: widget.misafir ? 'Giriş Yap' : 'Şikayetlerim',
           ),
         ],
       ),
@@ -304,11 +376,15 @@ class _MenuCard extends StatelessWidget {
   final String description;
   final VoidCallback onTap;
 
+  /// Okunmamış sayısı; sıfırdan büyükse simgede rozet gösterilir.
+  final int badge;
+
   const _MenuCard({
     required this.icon,
     required this.title,
     required this.description,
     required this.onTap,
+    this.badge = 0,
   });
 
   @override
@@ -328,7 +404,11 @@ class _MenuCard extends StatelessWidget {
                   color: Colors.indigo.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(icon, color: Colors.indigo, size: 30),
+                child: Badge(
+                  isLabelVisible: badge > 0,
+                  label: Text(badge > 99 ? '99+' : '$badge'),
+                  child: Icon(icon, color: Colors.indigo, size: 30),
+                ),
               ),
 
               const SizedBox(width: 16),

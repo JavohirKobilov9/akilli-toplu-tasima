@@ -70,7 +70,7 @@ class ComplaintNotificationTest extends TestCase
             $url = '/api/complaints/' . $complaint->id . '/status';
             $this->patchJson($url, ['status' => 'İnceleniyor'])->assertOk();
             $this->patchJson($url, ['status' => 'İnceleniyor'])->assertOk();
-            $this->patchJson($url, ['status' => 'Çözüldü'])->assertOk();
+            $this->patchJson($url, ['status' => 'Çözüldü', 'resolution_note' => 'Sorun giderildi.'])->assertOk();
             $this->assertSame(2, ComplaintNotification::where('user_id', $owner->id)->count());
             $this->assertSame('Çözüldü', $complaint->fresh()->status);
         }
@@ -81,7 +81,7 @@ class ComplaintNotificationTest extends TestCase
         $owner = $this->user();
         $complaint = $this->complaint($owner);
         Sanctum::actingAs($owner);
-        $this->patchJson('/api/complaints/' . $complaint->id . '/status', ['status' => 'Çözüldü'])->assertForbidden();
+        $this->patchJson('/api/complaints/' . $complaint->id . '/status', ['status' => 'Çözüldü', 'resolution_note' => 'Sorun giderildi.'])->assertForbidden();
         $this->assertSame(0, ComplaintNotification::count());
         $this->assertSame('Beklemede', $complaint->fresh()->status);
     }
@@ -91,7 +91,7 @@ class ComplaintNotificationTest extends TestCase
         $owner = $this->user();
         $complaint = $this->complaint($owner);
         Sanctum::actingAs($this->user('admin'));
-        $this->patchJson('/api/complaints/' . $complaint->id . '/status', ['status' => 'Çözüldü'])->assertOk();
+        $this->patchJson('/api/complaints/' . $complaint->id . '/status', ['status' => 'Çözüldü', 'resolution_note' => 'Sorun giderildi.'])->assertOk();
         $item = ComplaintNotification::firstOrFail();
         Sanctum::actingAs($this->user());
         $this->getJson('/api/notifications')->assertOk()->assertJsonPath('unread_count', 0)->assertJsonCount(0, 'data.data');
@@ -112,7 +112,7 @@ class ComplaintNotificationTest extends TestCase
         $url = '/api/complaints/' . $complaint->id . '/status';
         $this->patchJson($url, ['status' => 'invalid'])->assertUnprocessable();
         $this->assertSame('Beklemede', $complaint->fresh()->status);
-        $this->patchJson($url, ['status' => 'Çözüldü'])->assertOk();
+        $this->patchJson($url, ['status' => 'Çözüldü', 'resolution_note' => 'Sorun giderildi.'])->assertOk();
         $this->assertSame(0, ComplaintNotification::count());
     }
 
@@ -153,11 +153,11 @@ class ComplaintNotificationTest extends TestCase
                 : Http::response(['name' => 'projects/notification-test/messages/123']);
         }]);
         Sanctum::actingAs($this->user('super_admin'));
-        $this->patchJson('/api/complaints/' . $complaint->id . '/status', ['status' => 'Çözüldü'])->assertOk();
+        $this->patchJson('/api/complaints/' . $complaint->id . '/status', ['status' => 'Çözüldü', 'resolution_note' => 'Sorun giderildi.'])->assertOk();
         Http::assertSentCount(2);
         Http::assertSent(fn ($request) =>
             $request->hasHeader('Authorization', 'Bearer fake-oauth-token') &&
-            $request['message']['notification']['title'] === 'Şikayetinizin durumu güncellendi' &&
+            $request['message']['notification']['title'] === 'Şikayetiniz için çözüm bildirildi' &&
             $request['message']['data']['complaint_id'] === (string) $complaint->id
         );
         $this->assertSame(['active-device'], DB::table('push_devices')->pluck('token')->all());
