@@ -111,6 +111,15 @@ class ComplaintSupportTest extends TestCase
         $this->postJson("/api/complaints/{$open->id}/support")->assertForbidden();
     }
 
+    public function test_deleted_complaint_returns_turkish_message(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $this->getJson('/api/complaints/999999')->assertNotFound()
+            ->assertJsonPath('message', 'Bu şikayet bulunamadı; silinmiş olabilir.');
+        $this->postJson('/api/complaints/999999/support')->assertNotFound()
+            ->assertJsonPath('message', 'Bu şikayet bulunamadı; silinmiş olabilir.');
+    }
+
     public function test_admin_list_marks_urgent_complaints(): void
     {
         $urgent = $this->complaint(['title' => 'Kapıya sıkıştı', 'description' => 'Çocuk kapı sıkışması yaşadı, tehlikeli.']);
