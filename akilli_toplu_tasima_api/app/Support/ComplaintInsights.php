@@ -25,8 +25,8 @@ class ComplaintInsights
         'kaza' => 'kaza', 'çarp' => 'çarpma', 'yaralan' => 'yaralanma', 'tehlike' => 'tehlike',
         'yangın' => 'yangın', 'duman' => 'duman', 'kavga' => 'kavga', 'taciz' => 'taciz',
         'saldır' => 'saldırı', 'fren tut' => 'fren arızası', 'kapı sıkış' => 'kapıya sıkışma',
-        'sıkıştı' => 'sıkışma', 'düştü' => 'düşme', 'düşt' => 'düşme', 'bayıl' => 'sağlık sorunu',
-        'engelli' => 'erişilebilirlik', 'rampa' => 'erişilebilirlik', 'tekerlekli sandalye' => 'erişilebilirlik',
+        'sıkıştı' => 'kapıya sıkışma', 'düştü' => 'düşme', 'düşt' => 'düşme', 'bayıl' => 'sağlık sorunu',
+        'engelli' => 'erişilebilirlik', 'rampa' => 'erişilebilirlik', 'tekerlekli sandalye' => 'erişilebilirlik', 'bebek araba' => 'erişilebilirlik',
         'hamile' => 'hassas yolcu', 'çocuk unut' => 'hassas yolcu',
     ];
 

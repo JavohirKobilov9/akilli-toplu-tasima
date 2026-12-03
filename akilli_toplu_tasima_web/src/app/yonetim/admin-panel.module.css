@@ -28,6 +28,7 @@
 .filters input, .filters select { padding: 9px 12px; border: 1px solid #c9d3e3; border-radius: 8px; background: #fff; font-size: 14px; color: #142c4d; }
 .filters input { flex: 1 1 240px; }
 .filters select { max-width: 100%; min-width: 0; }
+.filters .checkLabel input { flex: none; padding: 0; width: 16px; height: 16px; }
 .tableWrap { background: #fff; border-radius: 12px; overflow-x: auto; }
 .tableWrap table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tableWrap th { text-align: left; padding: 12px 14px; background: #eef2f8; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #5b6b82; }
@@ -196,7 +197,7 @@
 
 /* Süre filtresi: sonuç sayısı */
 .resultCount { margin: 0 0 10px; color: #2465c7; font-weight: 700; font-size: 14px; align-self: center; }
-.checkLabel { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: #142c4d; }
+.checkLabel { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; color: #142c4d; }
 
 /* Analiz sekmesi */
 .chartHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -208,4 +209,12 @@
 .chartTip { position: absolute; top: 0; transform: translateX(-50%); background: #fff; border: 1px solid #c9d3e3; border-radius: 8px; padding: 8px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; pointer-events: none; box-shadow: 0 4px 12px rgba(20, 44, 77, 0.12); white-space: nowrap; color: #142c4d; }
 .inlineBar { display: grid; grid-template-columns: minmax(60px, 1fr) auto; gap: 8px; align-items: center; }
 .inlineBar b { white-space: nowrap; }
-.urgent { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: #fdecea; color: #a3271b; font-size: 12px; font-weight: 700; }
+.urgent { display: inline-block; margin-top: 4px; padding: 3px 8px; border-radius: 6px; line-height: 1.35; background: #fdecea; color: #a3271b; font-size: 12px; font-weight: 700; }
+/* Çözüm notu / ret gerekçesi penceresi */
+.modalBack { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 30, 55, .45); display: grid; place-items: center; padding: 16px; }
+.modal { background: #fff; border-radius: 12px; padding: 20px 22px; width: min(520px, 100%); display: grid; gap: 10px; box-shadow: 0 18px 50px rgba(0, 0, 0, .25); }
+.modal h2 { margin: 0; font-size: 18px; color: #142c4d; }
+.modal p { margin: 0; }
+.modal label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; color: #142c4d; }
+.modal textarea { font: inherit; font-weight: 400; padding: 10px 12px; border: 1px solid #c9d3e3; border-radius: 8px; resize: vertical; }
+.modalActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }

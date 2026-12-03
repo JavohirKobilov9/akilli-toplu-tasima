@@ -151,6 +151,8 @@ function Dashboard({ token, user, onSignOut, onNameChange }: {
   const [categoryF, setCategoryF] = useState("");
   const [periodF, setPeriodF] = useState<Period>("all");
   const [urgentOnly, setUrgentOnly] = useState(false);
+  // Çözüldü / Reddedildi seçilince açılan not penceresi.
+  const [statusDialog, setStatusDialog] = useState<{ id: number; status: Status; title: string; text: string } | null>(null);
   const [mapPeriod, setMapPeriod] = useState<Period>("all");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -221,30 +223,23 @@ function Dashboard({ token, user, onSignOut, onNameChange }: {
     }
   }, [token, onSignOut]);
 
-  async function changeStatus(id: number, status: Status) {
-    const before = items;
-    const complaint = before.find((c) => c.id === id);
-
-    // Çözüldü için çözüm notu, Reddedildi için gerekçe zorunludur; ikisi de şikayet edene gösterilir.
-    let note: string | undefined;
-    let reply: string | undefined;
+  // Çözüldü için çözüm notu, Reddedildi için gerekçe zorunludur; ikisi de şikayet edene gösterilir.
+  // Metin panelin kendi penceresinde istenir (tarayıcının prompt kutusu yerine).
+  function changeStatus(id: number, status: Status) {
     if (status === "Çözüldü" || status === "Reddedildi") {
-      const rejecting = status === "Reddedildi";
-      const typed = window.prompt(
-        rejecting
-          ? "Ret gerekçesi (şikayet edene gösterilir):"
-          : "Çözüm notu (şikayet edene gösterilir; kullanıcı çözümü onaylar ya da şikayeti yeniden açar):",
-        rejecting ? "" : (complaint?.moderator_reply ?? "").slice(0, 500));
-      if (typed === null) { setItems([...before]); return; } // vazgeçildi, listeyi eski haline döndür
-      if (typed.trim().length < 5) {
-        setError(rejecting ? "Ret gerekçesi en az 5 karakter olmalı." : "Çözüm notu en az 5 karakter olmalı.");
-        setItems([...before]);
-        return;
-      }
-      if (rejecting) reply = typed.trim();
-      else note = typed.trim();
+      const complaint = items.find((c) => c.id === id);
+      setStatusDialog({
+        id, status,
+        title: complaint?.title ?? "",
+        text: status === "Çözüldü" ? (complaint?.moderator_reply ?? "").slice(0, 500) : "",
+      });
+      return;
     }
+    void applyStatus(id, status);
+  }
 
+  async function applyStatus(id: number, status: Status, note?: string, reply?: string) {
+    const before = items;
     setError(null);
     setItems((list) => list.map((c) => (c.id === id ? { ...c, status } : c)));
     try {
@@ -261,6 +256,15 @@ function Dashboard({ token, user, onSignOut, onNameChange }: {
 
   return (
     <div className={styles.page}>
+      {statusDialog && (
+        <StatusNoteDialog dialog={statusDialog} onChange={(text) => setStatusDialog({ ...statusDialog, text })}
+          onCancel={() => setStatusDialog(null)}
+          onSave={() => {
+            const { id, status, text } = statusDialog;
+            setStatusDialog(null);
+            void (status === "Reddedildi" ? applyStatus(id, status, undefined, text.trim()) : applyStatus(id, status, text.trim()));
+          }} />
+      )}
       <header className={styles.top}>
         <div><span className={styles.kicker}>AKILLI TAŞIT · BARTIN</span><h1>Yönetim Paneli</h1></div>
         <div className={styles.who}>
@@ -348,7 +352,7 @@ function Dashboard({ token, user, onSignOut, onNameChange }: {
             {!loading && visible.length === 0 && <tr><td colSpan={7} className={styles.empty}>Bu filtrelerde şikayet yok.</td></tr>}
             {visible.map((c) => (
               <ComplaintRow key={c.id} c={c} token={token} isManager={user.role === "super_admin"} open={openId === c.id}
-                onToggle={() => setOpenId(openId === c.id ? null : c.id)} onStatus={(s) => void changeStatus(c.id, s)}
+                onToggle={() => setOpenId(openId === c.id ? null : c.id)} onStatus={(s) => changeStatus(c.id, s)}
                 onChanged={() => void refresh()} />
             ))}
           </tbody>
@@ -473,6 +477,43 @@ function Detail({ c, token, isManager, onChanged }: {
         : <p className={styles.muted}>Bu şikayet için mesajlaşma yapılamaz (eski misafir şikayeti).</p>}
       {/* Dahili notlar: yalnızca personel görür. */}
       <div className={styles.chatSlot}><Notes token={token} complaintId={c.id} isManager={isManager} /></div>
+    </div>
+  );
+}
+
+// Çözüm notu / ret gerekçesi penceresi. Metin şikayet edene gösterilir; en az 5 karakter.
+function StatusNoteDialog({ dialog, onChange, onCancel, onSave }: {
+  dialog: { status: Status; title: string; text: string };
+  onChange: (text: string) => void;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  const rejecting = dialog.status === "Reddedildi";
+  const ok = dialog.text.trim().length >= 5;
+  return (
+    <div className={styles.modalBack} role="presentation" onClick={onCancel}>
+      <form className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="status-note-title"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}
+        onSubmit={(e) => { e.preventDefault(); if (ok) onSave(); }}>
+        <h2 id="status-note-title">{rejecting ? "Şikayeti reddet" : "Şikayeti çözüldü olarak işaretle"}</h2>
+        <p className={styles.muted}>{dialog.title}</p>
+        <label>
+          {rejecting ? "Ret gerekçesi" : "Çözüm notu"}
+          <textarea autoFocus rows={4} maxLength={1000} value={dialog.text} onChange={(e) => onChange(e.target.value)}
+            placeholder={rejecting ? "Neden reddedildiğini kısaca yazın…" : "Ne yapıldığını kısaca yazın…"} />
+        </label>
+        <small className={styles.muted}>
+          {rejecting
+            ? "Şikayet edene gösterilir."
+            : "Şikayet edene gösterilir; kullanıcı çözümü onaylar ya da şikayeti yeniden açar."}
+          {!ok && " En az 5 karakter."}
+        </small>
+        <div className={styles.modalActions}>
+          <button type="button" className={styles.ghost} onClick={onCancel}>Vazgeç</button>
+          <button type="submit" className={styles.primary} disabled={!ok}>{rejecting ? "Reddet" : "Çözüldü yap"}</button>
+        </div>
+      </form>
     </div>
   );
 }
