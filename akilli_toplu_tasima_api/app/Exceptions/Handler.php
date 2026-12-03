@@ -68,6 +68,28 @@ class Handler extends ExceptionHandler
 
                 return response()->json(['success' => false, 'message' => $message], 404);
             }
+            if ($request->is('api/*')) {
+                return response()->json(['success' => false, 'message' => 'Aradığınız kayıt ya da adres bulunamadı.'], 404);
+            }
+        });
+
+        // Çok sık istek: "Too Many Attempts." yerine Türkçe ileti; bekleme süresi başlıkta kalır.
+        $this->renderable(function (\Illuminate\Http\Exceptions\ThrottleRequestsException $e, $request) {
+            if ($request->is('api/*')) {
+                return response()->json(
+                    ['success' => false, 'message' => 'Çok sık deneme yaptınız. Lütfen biraz bekleyip tekrar deneyin.'],
+                    429,
+                    $e->getHeaders()
+                );
+            }
+        });
+
+        // Yetkisiz işlem: yalnızca Laravel'in varsayılan İngilizce iletisi Türkçeye çevrilir;
+        // denetleyicide yazılmış Türkçe iletiler olduğu gibi kalır.
+        $this->renderable(function (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException $e, $request) {
+            if ($request->is('api/*') && in_array($e->getMessage(), ['', 'Forbidden', 'This action is unauthorized.'], true)) {
+                return response()->json(['success' => false, 'message' => 'Bu işlem için yetkiniz yok.'], 403);
+            }
         });
     }
 }
