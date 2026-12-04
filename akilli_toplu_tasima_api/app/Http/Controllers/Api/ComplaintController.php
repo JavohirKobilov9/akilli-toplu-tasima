@@ -615,6 +615,11 @@ public function index(Request $request)
             ], 422);
         }
 
+        // Çözüm kesinleşti: şikayeti destekleyenlere de haber verilir.
+        if ($result === 'yes') {
+            \App\Support\SupporterNotifier::resolved($complaint->fresh());
+        }
+
         // Çözüm kabul edilmediyse sorumlu personel haberdar edilir (yoksa tüm personel).
         if ($result === 'no') {
             $responsible = Line::find($complaint->line_id)?->responsible_user_id;

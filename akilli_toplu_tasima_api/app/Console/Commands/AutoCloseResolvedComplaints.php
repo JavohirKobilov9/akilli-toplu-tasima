@@ -33,6 +33,8 @@ class AutoCloseResolvedComplaints extends Command
                     'from_status' => 'Çözüldü',
                     'to_status' => 'Çözüldü',
                 ]);
+                // Çözüm kesinleşti: şikayeti destekleyenlere de haber verilir.
+                \App\Support\SupporterNotifier::resolved($complaint);
                 $closed++;
             });
 

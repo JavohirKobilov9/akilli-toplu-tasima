@@ -40,8 +40,9 @@ Telefon `localhost`'u kendisi sanar. USB kablo ve `adb reverse` ile telefondaki 
 1. Telefonda **Geliştirici seçenekleri → USB hata ayıklama** açık olsun; kabloyla bağla ve "izin ver" de.
 2. APK'yı bu adresle derle (proje klasöründe, bir kez):
    ```powershell
-   flutter build apk --release --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
+   flutter build apk --release --dart-define=API_BASE_URL=http://127.0.0.1:8000/api --dart-define-from-file=firebase-client.json
    ```
+   `firebase-client.json` olmadan da uygulama çalışır, ama telefona **anlık bildirim** (push) gelmez; bildirimler yalnızca uygulamanın içindeki Bildirimler ekranında görünür.
 3. Telefona yükle:
    ```powershell
    & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r build\app\outputs\flutter-apk\app-release.apk

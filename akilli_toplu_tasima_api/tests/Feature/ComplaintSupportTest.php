@@ -111,6 +111,51 @@ class ComplaintSupportTest extends TestCase
         $this->postJson("/api/complaints/{$open->id}/support")->assertForbidden();
     }
 
+    public function test_supporters_are_notified_only_when_resolution_is_final(): void
+    {
+        $owner = User::factory()->create();
+        $complaint = $this->complaint(['user_id' => $owner->id, 'title' => 'Akşam seferi gelmedi']);
+        $supporter = User::factory()->create();
+        $other = User::factory()->create();
+        $complaint->supporters()->attach($supporter->id);
+
+        // Personel "Çözüldü" der: destekleyene henüz haber gitmez (sahip onayı bekleniyor).
+        $complaint->forceFill([
+            'status' => 'Çözüldü', 'resolution_state' => 'pending', 'resolved_at' => now(),
+            'resolution_note' => 'Sefer saatleri yeniden düzenlendi.',
+        ])->save();
+        $this->assertDatabaseMissing('complaint_notifications', ['user_id' => $supporter->id]);
+
+        // Sahip onaylar: destekleyen bildirim alır, başkası almaz.
+        Sanctum::actingAs($owner);
+        $this->postJson("/api/complaints/{$complaint->id}/resolution", ['answer' => 'yes'])->assertOk();
+        $this->assertDatabaseHas('complaint_notifications', [
+            'user_id' => $supporter->id, 'complaint_id' => $complaint->id, 'title' => 'Desteklediğiniz şikayet çözüldü',
+        ]);
+        $this->assertDatabaseMissing('complaint_notifications', ['user_id' => $other->id]);
+        $this->assertSame(1, \App\Models\ComplaintNotification::where('user_id', $supporter->id)->count());
+
+        // Destekleyen bildirime dokununca çözülen şikayeti açabilir.
+        Sanctum::actingAs($supporter);
+        $this->getJson("/api/complaints/{$complaint->id}")->assertOk();
+        $note = $this->getJson('/api/notifications')->assertOk()->assertJsonPath('unread_count', 1)->json('data.data.0');
+        $this->assertStringContainsString('Sefer saatleri yeniden düzenlendi.', $note['message']);
+    }
+
+    public function test_supporters_are_notified_when_resolution_auto_closes(): void
+    {
+        $complaint = $this->complaint();
+        $supporter = User::factory()->create();
+        $complaint->supporters()->attach($supporter->id);
+        $complaint->forceFill(['status' => 'Çözüldü', 'resolution_state' => 'pending', 'resolved_at' => now()->subDays(8)])->save();
+
+        $this->artisan('complaints:auto-close-resolved')->assertSuccessful();
+        $this->artisan('complaints:auto-close-resolved')->assertSuccessful();
+
+        $this->assertSame(1, \App\Models\ComplaintNotification::where('user_id', $supporter->id)
+            ->where('complaint_id', $complaint->id)->count());
+    }
+
     public function test_deleted_complaint_returns_turkish_message(): void
     {
         Sanctum::actingAs(User::factory()->create());
