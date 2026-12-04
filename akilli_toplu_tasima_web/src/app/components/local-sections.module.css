@@ -89,6 +89,15 @@
 .aboutTags { list-style: none; margin: 26px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
 .aboutTags li { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink); background: white; border: 1px solid var(--line); border-radius: 20px; padding: 8px 13px; }
 .aboutTags svg { color: var(--river); }
+.aboutContact { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-style: normal; background: white; border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+.aboutContact strong { grid-column: 1 / -1; font-size: 14px; color: var(--ink); }
+.aboutContact > a { display: flex; align-items: flex-start; gap: 10px; font-size: 12px; color: var(--ink); line-height: 1.5; padding: 8px; border-radius: 10px; }
+.aboutContact > a:hover { background: var(--paper-2); }
+.aboutContact > a svg { flex: none; margin-top: 2px; color: var(--accent); }
+.aboutContact small { display: block; font-size: 10px; color: var(--ink-soft); letter-spacing: .3px; }
+.aboutContact > p { grid-column: 1 / -1; margin: 4px 0 0; font-size: 11px; color: #b4232a; background: #fdecec; border-radius: 10px; padding: 10px 12px; }
+.aboutContact > p a { color: inherit; text-decoration: underline; }
+@media (max-width: 560px) { .aboutContact { grid-template-columns: 1fr; } }
 
 
 @media (max-width: 1100px) {

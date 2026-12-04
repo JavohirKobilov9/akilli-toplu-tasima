@@ -12,4 +12,8 @@ export const KURUM = {
   acil: "112",
 } as const;
 
-export const telLink = (no: string) => `tel:+90${no.replace(/\D/g, "").replace(/^0/, "")}`;
+// 112 gibi kısa numaralar olduğu gibi, diğerleri +90 ile aranır.
+export const telLink = (no: string) => {
+  const rakam = no.replace(/\D/g, "");
+  return rakam.length <= 4 ? `tel:${rakam}` : `tel:+90${rakam.replace(/^0/, "")}`;
+};

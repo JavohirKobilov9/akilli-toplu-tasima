@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { ArrowUpRight, BusFront, Check, Heart, MapPin, MessageCircle, Plus } from "lucide-react";
+import { ArrowUpRight, BusFront, Check, Globe, Heart, Mail, MapPin, MessageCircle, Phone, Plus } from "lucide-react";
+import { KURUM, telLink } from "../../lib/kurum";
 import LiveMap from "./live-map";
 import styles from "./local-sections.module.css";
 
@@ -85,10 +86,18 @@ export function About() {
   return <section className={styles.about} id="hakkimizda" aria-labelledby="about-title">
     <div className={styles.aboutPhoto}><Image src={aboutImage} alt="Bartın’da bir otobüs durağı" fill sizes="(max-width: 850px) 100vw, 600px" /></div>
     <div className={styles.aboutCopy}>
-      <span className={styles.kicker}>NEDEN SADECE BARTIN?</span>
+      <span className={styles.kicker}>HAKKIMIZDA · {KURUM.ad.toLocaleUpperCase("tr")}</span>
       <h2 id="about-title">Aynı durakta bekleyenler<br /><span>birbirini anlar.</span></h2>
-      <p>Okula, işe, eve… Her gün aynı yolları paylaşıyoruz. Akıllı Taşıt, bu yolculukları birlikte daha iyi hâle getirmek için var.</p>
+      <p>Okula, işe, eve… Her gün aynı yolları paylaşıyoruz. Akıllı Taşıt, {KURUM.ad}’nin toplu taşıma şikayet ve öneri platformudur. Bildirdiğiniz her sorun ilgili birimlerimiz tarafından incelenir; şikayetinizin hangi aşamada olduğunu buradan takip edebilirsiniz.</p>
       <ul className={styles.aboutTags}><li><Check size={14} /> Yerel odak</li><li><Check size={14} /> Yapıcı iletişim</li><li><Check size={14} /> Ortak fayda</li></ul>
+      <address className={styles.aboutContact}>
+        <strong>{KURUM.ad} İletişim</strong>
+        <a href={KURUM.harita} target="_blank" rel="noreferrer"><MapPin size={16} /><span><small>Adres</small>{KURUM.adres}</span></a>
+        <a href={telLink(KURUM.telefon)}><Phone size={16} /><span><small>Telefon</small>{KURUM.telefon}</span></a>
+        <a href={`mailto:${KURUM.eposta}`}><Mail size={16} /><span><small>E-posta</small>{KURUM.eposta}</span></a>
+        <a href={KURUM.web} target="_blank" rel="noreferrer"><Globe size={16} /><span><small>Web sitesi</small>www.bartin.bel.tr</span></a>
+        <p>Kaza, yaralanma veya can güvenliğini tehdit eden durumlarda şikayet yerine hemen <a href={telLink(KURUM.acil)}><b>{KURUM.acil}</b></a>’yi arayın.</p>
+      </address>
     </div>
   </section>;
 }
