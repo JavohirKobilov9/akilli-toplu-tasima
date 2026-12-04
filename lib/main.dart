@@ -27,7 +27,7 @@ class AkilliTopluTasimaApp extends StatelessWidget {
     return MaterialApp(
       navigatorKey: PushNotificationService.navigatorKey,
       debugShowCheckedModeBanner: false,
-      title: 'Akıllı Toplu Taşıma',
+      title: 'Akıllı Taşıt · Bartın Belediyesi',
       theme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: Colors.indigo,

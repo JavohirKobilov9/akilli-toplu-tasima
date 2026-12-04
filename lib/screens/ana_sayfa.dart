@@ -4,8 +4,10 @@ import 'dart:async';
 
 import '../services/api_service.dart';
 import '../services/push_notification_service.dart';
+import '../utils/kurum.dart';
 import '../widgets/giris_gerekli.dart';
 
+import 'hakkinda.dart';
 import 'harita.dart';
 import 'mesaj_kutusu.dart';
 import 'sefer_saatleri.dart';
@@ -139,9 +141,12 @@ class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Akıllı Toplu Taşıma',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(Kurum.platform, style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(Kurum.ad, style: TextStyle(fontSize: 12)),
+          ],
         ),
         actions: widget.misafir
             ? [
@@ -189,7 +194,20 @@ class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.directions_bus, size: 48, color: Colors.white),
+                  Row(
+                    children: [
+                      Icon(Icons.directions_bus, size: 40, color: Colors.white),
+                      SizedBox(width: 10),
+                      Text(
+                        Kurum.ad,
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
 
                   SizedBox(height: 16),
 
@@ -340,6 +358,24 @@ class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
                   context,
                   MaterialPageRoute(
                     builder: (context) => const YakinDuraklarSayfasi(),
+                  ),
+                );
+              },
+            ),
+
+            const SizedBox(height: 12),
+
+            // HAKKINDA VE İLETİŞİM
+            _MenuCard(
+              icon: Icons.account_balance_outlined,
+              title: 'Hakkında ve İletişim',
+              description:
+                  '${Kurum.ad} iletişim bilgileri, adres ve acil durum numarası.',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const HakkindaSayfasi(),
                   ),
                 );
               },

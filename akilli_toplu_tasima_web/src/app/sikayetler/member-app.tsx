@@ -111,7 +111,7 @@ export default function MemberApp() {
     <main className={panel.page}>
       <header className={panel.top}>
         <div>
-          <span className={panel.kicker}>AKILLI TAŞIT · BARTIN</span>
+          <span className={panel.kicker}>BARTIN BELEDİYESİ · AKILLI TAŞIT</span>
           <h1>Şikayetler</h1>
         </div>
         <div className={panel.who}>

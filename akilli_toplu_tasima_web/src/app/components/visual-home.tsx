@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Accessibility, ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Armchair, BusFront, Check, Clock3, Heart, MapPin, MessageCircle, Plus, Route, ThumbsUp } from "lucide-react";
+import { Accessibility, ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Armchair, BusFront, Check, Clock3, Globe, Heart, Mail, MapPin, MessageCircle, Phone, Plus, Route, ThumbsUp } from "lucide-react";
+import { KURUM, telLink } from "../../lib/kurum";
 import { About, BridgeArt, HowItWorks, NeighborhoodMap, PassengerVoices, RouteStrip } from "./local-sections";
 import styles from "./visual-home.module.css";
 
@@ -106,6 +107,15 @@ export default function VisualHome() {
       </div></section>
     </main>
 
-    <footer className={styles.footer}><BridgeArt className={styles.footerBridge} /><div className={styles.shell}><div className={styles.footerMain}><Logo light /><nav aria-label="Alt menü">{menu.map(item => <a key={item.href} href={item.href}>{item.label}</a>)}</nav><span><MapPin size={14} /> Bartın’da, Bartın için.</span></div><div className={styles.footerBottom}><span>© 2026 Akıllı Taşıt</span><span>Bağımsız bir proje tanıtımıdır; resmî bir kurumla bağlantılı değildir. Sayfadaki paylaşımlar ve görseller temsilidir.</span></div></div></footer>
+    <footer className={styles.footer}><BridgeArt className={styles.footerBridge} /><div className={styles.shell}><div className={styles.footerMain}><Logo light /><nav aria-label="Alt menü">{menu.map(item => <a key={item.href} href={item.href}>{item.label}</a>)}</nav><span><MapPin size={14} /> Bartın’da, Bartın için.</span></div>
+      <address className={styles.footerContact}>
+        <strong>{KURUM.ad}</strong>
+        <a href={KURUM.harita} target="_blank" rel="noreferrer"><MapPin size={14} /> {KURUM.adres}</a>
+        <a href={telLink(KURUM.telefon)}><Phone size={14} /> {KURUM.telefon}</a>
+        <a href={`mailto:${KURUM.eposta}`}><Mail size={14} /> {KURUM.eposta}</a>
+        <a href={KURUM.web} target="_blank" rel="noreferrer"><Globe size={14} /> bartin.bel.tr</a>
+        <span>Acil durumlarda <b>{KURUM.acil}</b>’yi arayın.</span>
+      </address>
+      <div className={styles.footerBottom}><span>© 2026 {KURUM.ad}</span><span>{KURUM.platform} · {KURUM.aciklama}</span></div></div></footer>
   </div>;
 }

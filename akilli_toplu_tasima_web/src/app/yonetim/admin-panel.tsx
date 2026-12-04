@@ -120,7 +120,7 @@ function LoginForm({ onLogin }: { onLogin: (token: string, user: User) => void }
   return (
     <main className={styles.loginWrap}>
       <form className={styles.loginCard} onSubmit={submit}>
-        <span className={styles.kicker}>AKILLI TAŞIT · BARTIN</span>
+        <span className={styles.kicker}>BARTIN BELEDİYESİ · AKILLI TAŞIT</span>
         <h1>Yönetim Paneli</h1>
         <p>Moderatör ya da başyönetici hesabınla giriş yap.</p>
         <label>E-posta veya telefon
@@ -266,7 +266,7 @@ function Dashboard({ token, user, onSignOut, onNameChange }: {
           }} />
       )}
       <header className={styles.top}>
-        <div><span className={styles.kicker}>AKILLI TAŞIT · BARTIN</span><h1>Yönetim Paneli</h1></div>
+        <div><span className={styles.kicker}>BARTIN BELEDİYESİ · AKILLI TAŞIT</span><h1>Yönetim Paneli</h1></div>
         <div className={styles.who}>
           <button className={styles.nameLink} onClick={() => setTab("account")} title="Hesap bilgilerim">
             {user.name} <small>({user.role === "super_admin" ? "Başyönetici" : "Moderatör"})</small>

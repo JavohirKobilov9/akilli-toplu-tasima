@@ -66,7 +66,7 @@ export default function PasswordReset({ initialIdentifier = "", notice, onDone, 
   return (
     <main className={panel.loginWrap}>
       <form className={panel.loginCard} onSubmit={submit} noValidate>
-        <span className={panel.kicker}>AKILLI TAŞIT · BARTIN</span>
+        <span className={panel.kicker}>BARTIN BELEDİYESİ · AKILLI TAŞIT</span>
         <h1>Şifremi unuttum</h1>
         <p>Hesabındaki e-posta adresine 6 haneli bir kod göndeririz. Kod 10 dakika geçerlidir.</p>
         {notice && !codeSent && <div className={panel.error} role="status">{notice}</div>}

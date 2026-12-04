@@ -184,6 +184,11 @@
 .footerMain nav a:hover { color: white; }
 .footerMain > span { display: flex; align-items: center; gap: 5px; color: var(--led); font-size: 10px; }
 .footerBottom { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #ffffff1c; padding-top: 18px; gap: 20px; color: #8ea2bb; font-size: 9px; }
+.footerContact { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 0 0 22px; font-style: normal; font-size: 11px; color: #b9c8da; }
+.footerContact strong { width: 100%; color: white; font-size: 13px; letter-spacing: .2px; }
+.footerContact a { display: inline-flex; align-items: center; gap: 6px; color: #b9c8da; }
+.footerContact a:hover { color: white; }
+.footerContact > span { color: var(--led); }
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {

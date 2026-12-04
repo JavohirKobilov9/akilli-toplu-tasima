@@ -73,7 +73,7 @@ export default function AuthForms({ initialRegister, notice, onLogin }: {
   return (
     <main className={panel.loginWrap}>
       <form className={panel.loginCard} onSubmit={submit} noValidate>
-        <span className={panel.kicker}>AKILLI TAŞIT · BARTIN</span>
+        <span className={panel.kicker}>BARTIN BELEDİYESİ · AKILLI TAŞIT</span>
         <h1>{register ? "Kayıt ol" : "Giriş yap"}</h1>
         <p>Şikayetleri okumak ve şikayet göndermek için üye girişi gerekir. Mobil uygulama hesabın burada da geçerli.</p>
         {notice && !done && <div className={panel.error} role="status">{notice}</div>}

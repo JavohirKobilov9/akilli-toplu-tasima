@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import '../utils/kurum.dart';
 import '../services/auth_storage.dart';
 import 'ana_sayfa.dart';
 
@@ -114,11 +115,8 @@ class _GirisSayfasiState extends State<GirisSayfasi> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Giriş yapılamadı: $e'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Giriş yapılamadı: $e')));
     } finally {
       if (mounted) {
         setState(() {
@@ -140,11 +138,7 @@ class _GirisSayfasiState extends State<GirisSayfasi> {
   @override
   Widget build(BuildContext context) {
     if (_bilgilerYukleniyor) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     return Scaffold(
@@ -163,13 +157,16 @@ class _GirisSayfasiState extends State<GirisSayfasi> {
                   ),
                   const SizedBox(height: 20),
                   const Text(
-                    'Akıllı Toplu Taşıma',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    Kurum.platform,
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 6),
+                  const Text(
+                    '${Kurum.ad} · Toplu Taşıma Şikayet Platformu',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 14, color: Colors.black54),
+                  ),
+                  const SizedBox(height: 34),
                   TextFormField(
                     controller: _identifierController,
                     decoration: const InputDecoration(

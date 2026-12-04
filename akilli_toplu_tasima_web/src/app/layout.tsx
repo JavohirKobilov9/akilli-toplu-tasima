@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Akıllı Taşıt | Bartın’da ulaşımın sesi ol",
-  description: "Bartın’da daha iyi bir toplu ulaşım için ortak bir alan. Otobüs yolculuklarına dair şikayet, öneri ve çözümleri buluşturmayı amaçlayan bağımsız platform.",
+  title: "Akıllı Taşıt | Bartın Belediyesi",
+  description: "Bartın Belediyesi toplu taşıma şikayet ve öneri platformu. Otobüs yolculuklarınızla ilgili sorunları bildirin, çözüm sürecini takip edin.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
