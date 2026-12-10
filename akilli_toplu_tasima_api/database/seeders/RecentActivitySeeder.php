@@ -85,7 +85,7 @@ class RecentActivitySeeder extends Seeder
                 if ($at->greaterThan(now()->subHours(2))) {
                     $at = now()->subHours(2);
                 }
-                $solution = ModeratorDemoSeeder::SOLUTIONS[array_rand(ModeratorDemoSeeder::SOLUTIONS)];
+                $solution = SyntheticReplies::solution($complaint->title);
 
                 if ($moderator) {
                     (new ComplaintEvent())->forceFill([

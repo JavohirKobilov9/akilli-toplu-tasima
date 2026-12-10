@@ -54,9 +54,9 @@ class ModeratorDemoSeeder extends Seeder
         'Merhaba, şikayetinizi aldık ve ilgili birime ilettik.',
         'İyi günler, hat sorumlusuyla görüşüyoruz. Gelişmeyi buradan bildireceğiz.',
         'Bildiriminiz için teşekkürler. Konuyu inceliyoruz.',
-        'Yaşadığınız aksaklık için üzgünüz, saatleri kontrol ediyoruz.',
+        'Yaşadığınız aksaklık için üzgünüz, konuyu kontrol ediyoruz.',
         'Merhaba, konuyu işletme birimimize aktardık. Sonucu size yazacağım.',
-        'Bilgi için teşekkür ederiz, araç takip kayıtlarına bakıyoruz.',
+        'Bilgi için teşekkür ederiz, ilgili kayıtlara bakıyoruz.',
         'İyi günler, sahadaki ekibimiz konuyu kontrol edecek.',
     ];
 
@@ -67,33 +67,25 @@ class ModeratorDemoSeeder extends Seeder
 
     private const OFFICIAL = [
         'Şikayetiniz incelemeye alınmıştır; hat sorumlusu bilgilendirildi.',
-        'Sefer kayıtları kontrol ediliyor, sonuç buradan paylaşılacaktır.',
-    ];
-
-    public const SOLUTIONS = [
-        'Sefer saatleri yeniden düzenlendi.',
-        'İlgili araç temizlendi ve kontrol çizelgesi güncellendi.',
-        'Sürücüyle görüşüldü ve gerekli uyarı yapıldı.',
-        'Yoğun saatlere ek sefer konuldu.',
-        'Durak için bakım ekibi yönlendirildi.',
+        'Konu ilgili birimce inceleniyor, sonuç buradan paylaşılacaktır.',
     ];
 
     private const REJECTIONS = [
         'Aynı konuda daha önce kayıt açılmış; işlem o kayıt üzerinden yürütülüyor.',
-        'Belirtilen saatte bu hatta planlı sefer bulunmuyor.',
+        'Yapılan incelemede belirtilen sorunu doğrulayan bir kayda rastlanmadı.',
         'Konu toplu taşıma hizmetinin kapsamı dışında kalıyor.',
     ];
 
     private const NOTES = [
         'Hat sorumlusuyla telefonda görüşülecek.',
         'Aynı hatta benzer şikayet var, birlikte değerlendirilsin.',
-        'Sürücü vardiya listesi istendi.',
+        'İlgili birimden bilgi istendi.',
         'Sahada kontrol için ekip bilgilendirildi.',
     ];
 
     private const COMMENTS = [
         'Ben de aynı sorunu yaşadım.',
-        'Bu hatta sabahları gerçekten zor oluyor.',
+        'Bu hatta ben de sık sık zorlanıyorum.',
         'Umarım kısa sürede çözülür.',
         'Katılıyorum, takipteyiz.',
     ];
@@ -107,7 +99,7 @@ class ModeratorDemoSeeder extends Seeder
             'Sorunum ertesi gün çözülmüştü, eline sağlık.',
         ],
         4 => [
-            'Yardımcı oldular, sadece biraz geç döndüler.', 'Sorun çözüldü ama sefer saatleri hâlâ biraz kayıyor.',
+            'Yardımcı oldular, sadece biraz geç döndüler.', 'Sorun çözüldü ama biraz uzun sürdü.',
             'Açıklayıcı bir yanıt aldım.', 'İyiydi, teşekkürler.', 'genel olarak memnunum',
             'Kibar bir dönüş oldu, sonucu bekliyorum.',
         ],
@@ -271,7 +263,7 @@ class ModeratorDemoSeeder extends Seeder
             $changes['status'] = 'Reddedildi';
             $changes['moderator_reply'] = $reason;
         } else {
-            $solution = $this->pick(self::SOLUTIONS);
+            $solution = SyntheticReplies::solution($title);
             $resolvedAt = $next(6, $scenario === 'pending' ? 24 : 72);
             $this->event($complaint, $moderator, 'status_changed', 'İnceleniyor', 'Çözüldü', $solution, $resolvedAt);
             $changes['moderator_reply'] = $solution;
