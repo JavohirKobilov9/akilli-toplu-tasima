@@ -36,6 +36,7 @@ export type MemberComplaint = {
   resolution_days?: number | null;
   // "Ben de yaşıyorum" desteği (liste ve ayrıntıda gelir).
   support_count?: number;
+  rating_score?: number | null;
   supported_by_me?: boolean;
 };
 

@@ -8,10 +8,8 @@ import styles from "./member.module.css";
 
 const WORDS = ["", "Çok kötü", "Kötü", "Orta", "İyi", "Çok iyi"];
 
-// Sohbetin altındaki "Moderatörü değerlendir" kartı. Karşılıklı mesajlaşma yoksa görünmez.
-export default function RatingCard({ token, complaintId, refreshKey }: {
-  token: string; complaintId: number; refreshKey: number;
-}) {
+// Çözümü kapanan şikayette sahibine gösterilen "Çözümü değerlendir" kartı.
+export default function RatingCard({ token, complaintId }: { token: string; complaintId: number }) {
   const [state, setState] = useState<RatingState | null>(null);
   const [editing, setEditing] = useState(false);
   const [score, setScore] = useState(0);
@@ -19,12 +17,11 @@ export default function RatingCard({ token, complaintId, refreshKey }: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Yeni mesaj gelince puanlama hakkı yeniden sorulur.
   useEffect(() => {
     let cancelled = false;
     getRating(token, complaintId).then((s) => { if (!cancelled) setState(s); }).catch(() => undefined);
     return () => { cancelled = true; };
-  }, [token, complaintId, refreshKey]);
+  }, [token, complaintId]);
 
   if (!state?.can_rate) return null;
   const showForm = !state.rating || editing;
@@ -43,41 +40,43 @@ export default function RatingCard({ token, complaintId, refreshKey }: {
     }
   }
 
+  // Puan verildikten sonra kart küçülür.
+  if (!showForm) {
+    const given = state.rating!.score;
+    return (
+      <div className={styles.rated} role="status">
+        <span>Puanın: <span className={styles.starOn}>{"★".repeat(given)}</span>{"☆".repeat(5 - given)}</span>
+        <button type="button" className={panel.ghost}
+          onClick={() => { setScore(given); setComment(state.rating!.comment ?? ""); setEditing(true); }}>
+          Değiştir
+        </button>
+      </div>
+    );
+  }
+
   return (
     <form className={styles.rating} onSubmit={submit}>
-      <strong>{state.moderator?.name ?? "Moderatör"} ile görüşmen nasıldı?</strong>
-      {state.moderator && state.moderator.badges.length > 0 && (
-        <span className={styles.badgeRow}>
-          {state.moderator.badges.map((b) => <span key={b} className={styles.badge}>🏅 {b}</span>)}
-        </span>
-      )}
-      {showForm ? (
+      <strong>Çözümü nasıl buldun?</strong>
+      <span role="radiogroup" aria-label="Puan">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={score === n} aria-label={`${n} yıldız, ${WORDS[n]}`}
+            className={`${styles.star} ${n <= score ? styles.starOn : ""}`} onClick={() => { setScore(n); setError(null); }}>
+            ★
+          </button>
+        ))}
+        {score > 0 && <small> {WORDS[score]}</small>}
+      </span>
+      {score > 0 && (
         <>
-          <span role="radiogroup" aria-label="Puan">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={score === n} aria-label={`${n} yıldız, ${WORDS[n]}`}
-                className={`${styles.star} ${n <= score ? styles.starOn : ""}`} onClick={() => { setScore(n); setError(null); }}>
-                ★
-              </button>
-            ))}
-            {score > 0 && <small> {WORDS[score]}</small>}
-          </span>
           <textarea value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} rows={2}
             placeholder="İstersen kısa bir yorum yaz (isteğe bağlı)" aria-label="Değerlendirme yorumu" />
+          <small>Diğer kullanıcılar yalnızca yıldızı görür, yorumun gösterilmez.</small>
           {error && <div className={panel.error} role="alert">{error}</div>}
           <span className={styles.actions}>
             <button type="submit" className={panel.primary} disabled={busy}>{busy ? "Gönderiliyor…" : "Puanı gönder"}</button>
             {editing && <button type="button" className={panel.ghost} onClick={() => setEditing(false)}>Vazgeç</button>}
           </span>
         </>
-      ) : (
-        <span className={styles.actions} role="status">
-          <span>Puanın: <span className={styles.starOn}>{"★".repeat(state.rating!.score)}</span>{"☆".repeat(5 - state.rating!.score)}. Teşekkürler!</span>
-          <button type="button" className={panel.ghost}
-            onClick={() => { setScore(state.rating!.score); setComment(state.rating!.comment ?? ""); setEditing(true); }}>
-            Değiştir
-          </button>
-        </span>
       )}
     </form>
   );

@@ -40,6 +40,9 @@ class Sikayet {
   final int? cozumGunu;
   // "Ben de yaşıyorum" desteği.
   final int destekSayisi;
+
+  /// Sahibinin çözüme verdiği 1-5 puan; verilmediyse null.
+  final int? cozumPuani;
   final bool destekledimMi;
   // Yalnızca personel listesinde: öncelik nedenleri (açık şikayetlerde).
   final List<String> oncelikNedenleri;
@@ -112,6 +115,7 @@ class Sikayet {
     this.cozumTarihi,
     this.cozumGunu,
     this.destekSayisi = 0,
+    this.cozumPuani,
     this.destekledimMi = false,
     this.oncelikNedenleri = const [],
   });
@@ -186,6 +190,7 @@ class Sikayet {
       cozumTarihi: DateTime.tryParse('${json['resolved_on']}')?.toLocal(),
       cozumGunu: int.tryParse('${json['resolution_days']}'),
       destekSayisi: int.tryParse('${json['support_count']}') ?? 0,
+      cozumPuani: int.tryParse('${json['rating_score']}'),
       destekledimMi: json['supported_by_me'] == true,
       oncelikNedenleri: json['urgent_reasons'] is List
           ? (json['urgent_reasons'] as List).map((e) => e.toString()).toList()

@@ -64,6 +64,17 @@ class Complaint extends Model
             });
     }
 
+    public function rating()
+    {
+        return $this->hasOne(ModeratorRating::class);
+    }
+
+    // Üyelere ve personele gösterilen çözüm puanı: yalnızca yıldız, yorum ve kişi bilgisi yok.
+    public function publicRatingScore(): ?int
+    {
+        return $this->isClosed() ? $this->rating?->score : null;
+    }
+
     // Çözümü kapanmış şikayet yalnızca okunur: yeni yorum alınmaz.
     public function isClosed(): bool
     {

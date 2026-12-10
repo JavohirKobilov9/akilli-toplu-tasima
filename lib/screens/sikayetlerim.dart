@@ -303,6 +303,8 @@ class _SikayetlerimSayfasiState extends State<SikayetlerimSayfasi> {
                             Chip(label: Text('Hat ${sikayet.hat}')),
                             if (sikayet.durak.isNotEmpty)
                               Chip(label: Text(sikayet.durak)),
+                            if (sikayet.cozumPuani != null)
+                              Chip(label: Text('★ ${sikayet.cozumPuani}/5')),
                             // Personel çözüm bildirdi; şikayet edenin onayı bekleniyor.
                             if (sikayet.durum == 'Çözüldü' &&
                                 sikayet.cozumDurumu == 'pending')

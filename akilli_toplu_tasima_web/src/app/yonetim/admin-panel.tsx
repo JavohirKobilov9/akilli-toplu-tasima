@@ -400,6 +400,7 @@ function ComplaintRow({ c, token, isManager, open, onToggle, onStatus, onChanged
               ⚠ Öncelikli · {c.urgent_reasons!.join(", ")}
             </span></>
           )}
+          {c.rating_score != null && <><br /><small className={styles.muted}>★ {c.rating_score}/5 çözüm puanı</small></>}
           {!!c.support_count && !(c.urgent_reasons ?? []).some((r) => r.includes("destekledi")) && (
             <><br /><small className={styles.muted}>{c.support_count} kişi destekledi</small></>
           )}
@@ -449,6 +450,7 @@ function Detail({ c, token, isManager, onChanged }: {
           {c.status === "Çözüldü" && c.resolution_state && (
             <><dt>Kullanıcı onayı</dt><dd>{{ pending: "Bekleniyor", confirmed: "Onayladı", auto_closed: "7 gün yanıt gelmedi, kapandı" }[c.resolution_state] ?? "-"}</dd></>
           )}
+          {c.rating_score != null && (<><dt>Çözüm puanı</dt><dd>★ {c.rating_score}/5</dd></>)}
           {c.user_email && (<><dt>E-posta</dt><dd>{c.user_email}</dd></>)}
           {c.user_phone && (<><dt>Telefon</dt><dd>{c.user_phone}</dd></>)}
           {hasLocation && (<><dt>Konum</dt><dd>

@@ -12,7 +12,7 @@ use App\Support\ProfanityFilter;
 use Illuminate\Http\Request;
 
 /**
- * Moderatör puanlama: şikayet sahibi, karşılıklı mesajlaşmadan sonra 1-5 puan verir.
+ * Çözüm puanı: şikayet sahibi, çözümü kapanan şikayetine 1-5 puan verir. Puan, çözen görevliye yazılır.
  */
 class ModeratorRatingController extends Controller
 {
@@ -45,14 +45,14 @@ class ModeratorRatingController extends Controller
         }
 
         $rating = ModeratorRating::firstOrNew(['complaint_id' => $complaint->id]);
+        $moderatorId = $rating->moderator_id ?? $this->moderatorToRate($complaint);
+        if (!$complaint->isClosed() || $moderatorId === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Puan verebilmek için şikayetinizin çözülmüş ve kapanmış olması gerekir.',
+            ], 422);
+        }
         if (!$rating->exists) {
-            $moderatorId = $this->moderatorToRate($complaint);
-            if ($moderatorId === null) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Puan vermek için önce moderatörle karşılıklı mesajlaşmalısınız.',
-                ], 422);
-            }
             $rating->moderator_id = $moderatorId;
             $rating->user_id = $request->user()->id;
         }
@@ -64,7 +64,7 @@ class ModeratorRatingController extends Controller
     }
 
     // Moderatörün kendi puan özeti, rozetleri ve değerlendirmeleri (en çok 200; sıralama/süzme istemcide).
-    // Değerlendirmeler anonimdir: moderatör kimin ve hangi şikayet için puan verdiğini görmez.
+    // Bu listede kimin ve hangi şikayet için puan verdiği yer almaz (yorumlar yalnızca burada görünür).
     public function mine(Request $request)
     {
         $id = (int) $request->user()->id;
@@ -130,14 +130,13 @@ class ModeratorRatingController extends Controller
         );
     }
 
-    // Karşılıklı mesajlaşma olduysa, son yazan moderatör puanlanır.
+    // Çözen görevli; eski kayıtlarda yoksa ilgilenen moderatör, o da yoksa son yazan görevli.
     private function moderatorToRate(Complaint $complaint): ?int
     {
-        $messages = ComplaintMessage::where('complaint_id', $complaint->id);
-        if (!(clone $messages)->where('sender_role', 'user')->exists()) {
-            return null;
-        }
-        $id = $messages->where('sender_role', 'staff')->whereNotNull('sender_id')->latest('id')->value('sender_id');
+        $id = $complaint->resolved_by
+            ?? $complaint->moderator_id
+            ?? ComplaintMessage::where('complaint_id', $complaint->id)
+                ->where('sender_role', 'staff')->whereNotNull('sender_id')->latest('id')->value('sender_id');
 
         return $id === null ? null : (int) $id;
     }
@@ -160,7 +159,7 @@ class ModeratorRatingController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'can_rate' => $moderatorId !== null,
+                'can_rate' => $complaint->isClosed() && $moderatorId !== null,
                 'rating' => $rating ? ['score' => $rating->score, 'comment' => $rating->comment] : null,
                 'moderator' => $moderator,
             ],

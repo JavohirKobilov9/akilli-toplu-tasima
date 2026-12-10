@@ -6,6 +6,7 @@ import '../services/api_service.dart';
 import '../widgets/destek.dart';
 import '../widgets/complaint_media.dart';
 import '../widgets/cozum_onay_karti.dart';
+import '../widgets/puan_karti.dart';
 import '../widgets/resmi_yanit.dart';
 import '../widgets/sikayet_gecmisi.dart';
 
@@ -27,6 +28,7 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
 
   bool _yorumGonderiliyor = false;
   int? _currentUserId;
+  bool _cozumOnaylandi = false;
 
   final Set<int> _oyIslemiYapilanYorumlar = {};
   final Set<int> _silinenYorumlar = {};
@@ -516,11 +518,28 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
             if (_currentUserId != null &&
                 _currentUserId == sikayet.kullaniciId &&
                 sikayet.durum == 'Çözüldü' &&
-                sikayet.cozumDurumu == 'pending')
+                sikayet.cozumDurumu == 'pending' &&
+                !_cozumOnaylandi)
               CozumOnayKarti(
                 complaintId: sikayet.id,
                 cozumNotu: sikayet.cozumNotu,
-                onDone: () => Navigator.of(context).pop(),
+                // Onaylanırsa sayfada kalınır ve puan sorulur.
+                onDone: (evet) => evet
+                    ? setState(() => _cozumOnaylandi = true)
+                    : Navigator.of(context).pop(),
+              ),
+            // Çözümü kapanan şikayet: sahibi puan verir, diğerleri yalnızca yıldızı görür.
+            if (_currentUserId != null &&
+                _currentUserId == sikayet.kullaniciId &&
+                (sikayet.kapandiMi || _cozumOnaylandi))
+              PuanKarti(complaintId: sikayet.id, hemenSor: _cozumOnaylandi)
+            else if (sikayet.cozumPuani != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  '★ ${sikayet.cozumPuani}/5 · şikayet sahibinin çözüm puanı',
+                  style: TextStyle(color: Colors.amber.shade900, fontWeight: FontWeight.w600),
+                ),
               ),
             ComplaintMedia(complaint: sikayet),
             const SizedBox(height: 12),

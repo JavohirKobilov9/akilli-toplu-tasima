@@ -108,6 +108,7 @@ public function index(Request $request)
         'line',
         'stop',
         'user:id,name',
+        'rating:id,complaint_id,score',
     ])->withCount('supporters');
 
     if ($resolved) {
@@ -131,7 +132,8 @@ public function index(Request $request)
         $item = $complaint->toArray();
         $item['support_count'] = (int) $complaint->supporters_count;
         $item['supported_by_me'] = $mySupports->has($complaint->id);
-        unset($item['supporters_count']);
+        $item['rating_score'] = $complaint->publicRatingScore();
+        unset($item['supporters_count'], $item['rating']);
 
         if ($resolved) {
             $solvedAt = $complaint->resolved_at ?? $complaint->updated_at;
@@ -329,10 +331,12 @@ public function index(Request $request)
             : (\App\Models\User::whereKey($complaint->user_id)->value('name') ?? 'Silinmiş Kullanıcı');
         $complaint->load(['line', 'stop']);
         $supportCount = $complaint->supporters()->count();
+        $attributes = $complaint->toArray();
 
         return response()->json([
             'success' => true,
-            'data' => array_merge($complaint->toArray(), [
+            'data' => array_merge($attributes, [
+                'rating_score' => $complaint->publicRatingScore(),
                 'user_display_name' => $ownerName,
                 'support_count' => $supportCount,
                 'supported_by_me' => $complaint->supporters()->whereKey($request->user()->id)->exists(),

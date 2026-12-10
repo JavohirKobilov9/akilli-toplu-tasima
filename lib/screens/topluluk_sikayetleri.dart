@@ -453,6 +453,14 @@ class _ToplulukSikayetleriSayfasiState
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(color: Colors.grey),
                             ),
+                            if (sikayet.cozumPuani != null)
+                              Text(
+                                '★ ${sikayet.cozumPuani}/5',
+                                style: TextStyle(
+                                  color: Colors.amber.shade900,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
 
                             const SizedBox(height: 14),
 

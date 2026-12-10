@@ -26,7 +26,7 @@ class AdminComplaintController extends Controller
             'moderator:id,name',
             'stop:id,name',
             'user:id,name,email,phone',
-        ])->withCount('supporters')->latest()->get();
+        ])->with('rating:id,complaint_id,score')->withCount('supporters')->latest()->get();
 
         $data = $complaints->map(function (Complaint $complaint) {
 
@@ -97,6 +97,7 @@ class AdminComplaintController extends Controller
                 'updated_at' => $complaint->updated_at,
                 'resolution_note' => $complaint->resolution_note,
                 'resolution_state' => $complaint->resolution_state,
+                'rating_score' => $complaint->publicRatingScore(),
                 'responsible_id' => $complaint->getRelationValue('line')?->responsible_user_id,
                 'responsible_name' => $complaint->getRelationValue('line')?->responsible?->name,
                 // Mesajlaşma yalnızca hesaplı şikayet sahibiyle yapılabilir.

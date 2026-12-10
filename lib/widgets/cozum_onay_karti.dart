@@ -9,8 +9,8 @@ class CozumOnayKarti extends StatefulWidget {
   final String? cozumNotu;
   final String? misafirToken;
 
-  /// Yanıt gönderildikten sonra (ekranı yenilemek için).
-  final VoidCallback onDone;
+  /// Yanıt gönderildikten sonra; `evet` çözümün onaylandığını belirtir.
+  final void Function(bool evet) onDone;
 
   const CozumOnayKarti({
     super.key,
@@ -58,7 +58,7 @@ class _CozumOnayKartiState extends State<CozumOnayKarti> {
           ),
         ),
       );
-      widget.onDone();
+      widget.onDone(evet);
     } catch (e) {
       if (!mounted) return;
       setState(() => _hata = e.toString().replaceFirst('Exception: ', ''));

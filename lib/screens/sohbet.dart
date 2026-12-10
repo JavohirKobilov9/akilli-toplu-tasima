@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../models/complaint_message.dart';
 import '../services/api_service.dart';
-import '../widgets/puan_karti.dart';
 import '../widgets/sikayet_ozet_karti.dart';
 import 'hazir_cevaplar.dart';
 
@@ -244,12 +243,6 @@ class _SohbetSayfasiState extends State<SohbetSayfasi>
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Text(_hata!, style: const TextStyle(color: Colors.red)),
-            ),
-          // Şikayet sahibi, karşılıklı mesajlaşmadan sonra moderatöre puan verebilir.
-          if (!widget.personelMi)
-            PuanKarti(
-              complaintId: widget.complaintId,
-              mesajSayisi: _mesajlar.length,
             ),
           SafeArea(
             top: false,

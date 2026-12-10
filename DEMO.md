@@ -61,7 +61,7 @@ Telefon `localhost`'u kendisi sanar. USB kablo ve `adb reverse` ile telefondaki 
 | 4 | Vatandaş | Telefon | Yeni bir şikayet gönder. Örnek: *"Arka kapı erken kapanıyor"* / *"Okul çıkışında arka kapı biz inmeden kapandı, bir öğrenci kapıya sıkıştı."* |
 | 5 | Moderatör | Web paneli | Şikayet listede **⚠ Öncelikli** rozetiyle görünür; "Yalnızca öncelikliler" filtresi |
 | 6 | Moderatör | Web paneli | Şikayeti aç: vatandaşla **mesajlaşma**, **dahili not**, resmi yanıt; durumu **Çözüldü** yap ve çözüm notu yaz |
-| 7 | Vatandaş | Telefon | Bildirim gelir; **"Evet, çözüldü"** ile onay; moderatörü **puanla** |
+| 7 | Vatandaş | Telefon | Bildirim gelir; **"Evet, çözüldü"** ile onay; çözümü **puanla** (yıldız, çözülen şikayette görünür) |
 | 8 | Başyönetici | Web paneli → Analiz | Gelen ve çözülen trendi, hat ve kategoriye göre çözüm süreleri, **CSV / PDF rapor** |
 | 9 | Başyönetici | Web paneli → Puan ve Rozetler | Moderatör puanları, rozetler, sıralama ve filtreler |
 | 10 | — | — | Özet: vatandaş katılımı, hızlı çözüm, ölçülebilir hizmet kalitesi |

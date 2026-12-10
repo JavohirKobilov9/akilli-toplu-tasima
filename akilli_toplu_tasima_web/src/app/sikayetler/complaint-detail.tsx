@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchMediaUrl } from "../../lib/api";
 import { answerResolution, deleteComplaint, errorText, getComplaint, isClosed, MemberComplaint } from "../../lib/memberApi";
 import SupportButton from "./support-button";
+import RatingCard from "./rating-card";
 import Messages from "../yonetim/messages";
 import Timeline from "../yonetim/timeline";
 import panel from "../yonetim/admin-panel.module.css";
@@ -79,6 +80,9 @@ export default function ComplaintDetail({ token, userId, id, onBack, onDeleted, 
         <small className={panel.muted}>
           {[complaint.user_display_name, complaint.category, when(complaint.created_at)].filter(Boolean).join(" · ")}
         </small>
+        {!own && complaint.rating_score != null && (
+          <span className={styles.score}>★ {complaint.rating_score}/5 · şikayet sahibinin çözüm puanı</span>
+        )}
         <p>{complaint.description}</p>
         <p className={panel.muted}>Hat: {lineLabel(complaint)} · Durak: {complaint.stop?.name ?? "Durak bilgisi yok"}</p>
         {!own && complaint.status !== "Reddedildi" && !isClosed(complaint) ? (
@@ -138,6 +142,8 @@ export default function ComplaintDetail({ token, userId, id, onBack, onDeleted, 
           </div>
         </section>
       )}
+
+      {own && isClosed(complaint) && <RatingCard token={token} complaintId={id} />}
 
       {own && chat && <section className={styles.card}><Messages token={token} complaintId={id} showSummary member /></section>}
       <section className={styles.card}><Timeline key={version} token={token} complaintId={id} /></section>

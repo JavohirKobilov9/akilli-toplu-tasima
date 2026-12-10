@@ -64,7 +64,14 @@ class ModeratorRatingTest extends TestCase
         return collect(ModeratorPerformance::summary($moderatorId)['badges'])->firstWhere('key', $key);
     }
 
-    public function test_rating_needs_messages_from_both_sides(): void
+    private function resolved(User $owner, User $moderator, string $state = 'confirmed', array $override = []): Complaint
+    {
+        return $this->complaint($owner, array_merge([
+            'status' => 'Çözüldü', 'resolution_state' => $state, 'resolved_at' => now(), 'resolved_by' => $moderator->id,
+        ], $override));
+    }
+
+    public function test_rating_opens_only_after_the_resolution_closes(): void
     {
         $owner = $this->user();
         $moderator = $this->user('admin');
@@ -72,46 +79,71 @@ class ModeratorRatingTest extends TestCase
         $url = "/api/complaints/{$complaint->id}/rating";
         Sanctum::actingAs($owner);
 
+        // Çözülmeden (mesajlaşma olsa bile) puan verilemez.
+        $this->message($complaint, $owner);
+        $this->message($complaint, $moderator);
         $this->getJson($url)->assertOk()->assertJsonPath('data.can_rate', false);
         $this->postJson($url, ['score' => 5])->assertStatus(422);
 
-        // Yalnızca moderatör yazdıysa da puan verilemez.
-        $this->message($complaint, $moderator);
+        // Çözüldü dendi ama sahibi henüz onaylamadı.
+        $complaint->forceFill(['status' => 'Çözüldü', 'resolution_state' => 'pending', 'resolved_at' => now(), 'resolved_by' => $moderator->id])->save();
         $this->postJson($url, ['score' => 5])->assertStatus(422);
 
-        $this->message($complaint, $owner);
+        $this->postJson("/api/complaints/{$complaint->id}/resolution", ['answer' => 'yes'])->assertOk();
         $this->getJson($url)->assertJsonPath('data.can_rate', true)->assertJsonPath('data.moderator.name', $moderator->name);
-        $this->postJson($url, ['score' => 4, 'comment' => 'Hızlı döndü.'])
+        $this->postJson($url, ['score' => 4, 'comment' => 'Hızlı çözüldü.'])
             ->assertOk()->assertJsonPath('data.rating.score', 4);
         $this->assertDatabaseHas('moderator_ratings', ['moderator_id' => $moderator->id, 'user_id' => $owner->id]);
     }
 
-    public function test_owner_can_change_rating_and_it_is_not_duplicated(): void
+    public function test_auto_closed_complaint_can_be_rated_without_messages_and_changed(): void
     {
         $owner = $this->user();
         $moderator = $this->user('admin');
-        $complaint = $this->complaint($owner);
-        $this->message($complaint, $owner);
-        $this->message($complaint, $moderator);
+        $complaint = $this->resolved($owner, $moderator, 'auto_closed');
         Sanctum::actingAs($owner);
         $url = "/api/complaints/{$complaint->id}/rating";
 
         $this->postJson($url, ['score' => 2])->assertOk();
-        // Sonradan başka moderatör yazsa da puan ilk değerlendirilen kişide kalır.
-        $this->message($complaint, $this->user('admin'));
         $this->postJson($url, ['score' => 5])->assertOk();
 
         $this->assertDatabaseCount('moderator_ratings', 1);
         $this->assertDatabaseHas('moderator_ratings', ['moderator_id' => $moderator->id, 'score' => 5]);
     }
 
+    public function test_members_and_staff_see_only_the_stars_on_resolved_complaints(): void
+    {
+        $owner = $this->user();
+        $moderator = $this->user('admin');
+        $rated = $this->resolved($owner, $moderator);
+        $unrated = $this->resolved($this->user(), $moderator);
+        ModeratorRating::create([
+            'complaint_id' => $rated->id, 'user_id' => $owner->id,
+            'moderator_id' => $moderator->id, 'score' => 4, 'comment' => 'Gizli yorum',
+        ]);
+
+        Sanctum::actingAs($this->user());
+        $list = $this->getJson('/api/complaints?tab=resolved')->assertOk();
+        $rows = collect($list->json('data'))->keyBy('id');
+        $this->assertSame(4, $rows[$rated->id]['rating_score']);
+        $this->assertNull($rows[$unrated->id]['rating_score']);
+        $this->assertArrayNotHasKey('rating', $rows[$rated->id]);
+        $this->assertStringNotContainsString('Gizli yorum', $list->getContent());
+        $detail = $this->getJson("/api/complaints/{$rated->id}")->assertJsonPath('data.rating_score', 4);
+        $this->assertArrayNotHasKey('rating', $detail->json('data'));
+        $this->assertStringNotContainsString('Gizli yorum', $detail->getContent());
+
+        Sanctum::actingAs($moderator);
+        $admin = $this->getJson('/api/admin/complaints')->assertOk();
+        $this->assertSame(4, collect($admin->json('data'))->firstWhere('id', $rated->id)['rating_score']);
+        $this->assertStringNotContainsString('Gizli yorum', $admin->getContent());
+    }
+
     public function test_only_the_owner_can_rate_and_input_is_validated(): void
     {
         $owner = $this->user();
         $moderator = $this->user('admin');
-        $complaint = $this->complaint($owner);
-        $this->message($complaint, $owner);
-        $this->message($complaint, $moderator);
+        $complaint = $this->resolved($owner, $moderator);
         $url = "/api/complaints/{$complaint->id}/rating";
 
         $this->postJson($url, ['score' => 5])->assertStatus(401);

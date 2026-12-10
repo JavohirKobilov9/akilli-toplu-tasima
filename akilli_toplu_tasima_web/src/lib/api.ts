@@ -35,6 +35,7 @@ export type Complaint = {
   responsible_name: string | null;
   // "Ben de yaşıyorum" destek sayısı ve öncelik nedenleri (yalnızca açık şikayetlerde dolu).
   support_count?: number;
+  rating_score?: number | null;
   urgent_reasons?: string[];
 };
 

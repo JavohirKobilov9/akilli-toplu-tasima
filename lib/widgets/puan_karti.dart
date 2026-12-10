@@ -4,18 +4,14 @@ import '../services/api_service.dart';
 
 const _sozler = ['', 'Çok kötü', 'Kötü', 'Orta', 'İyi', 'Çok iyi'];
 
-/// Sohbette "Moderatörü değerlendir" kartı. Karşılıklı mesajlaşma yoksa görünmez.
+/// Çözümü kapanan şikayette sahibine gösterilen "Çözümü değerlendir" kartı.
 class PuanKarti extends StatefulWidget {
   final int complaintId;
 
-  /// Mesaj sayısı; değişince puanlama hakkı yeniden sorulur.
-  final int mesajSayisi;
+  /// Çözüm az önce onaylandıysa puan penceresi kendiliğinden açılır (kapatılabilir).
+  final bool hemenSor;
 
-  const PuanKarti({
-    super.key,
-    required this.complaintId,
-    required this.mesajSayisi,
-  });
+  const PuanKarti({super.key, required this.complaintId, this.hemenSor = false});
 
   @override
   State<PuanKarti> createState() => _PuanKartiState();
@@ -30,18 +26,16 @@ class _PuanKartiState extends State<PuanKarti> {
     _getir();
   }
 
-  @override
-  void didUpdateWidget(PuanKarti eski) {
-    super.didUpdateWidget(eski);
-    if (eski.mesajSayisi != widget.mesajSayisi) _getir();
-  }
-
   Future<void> _getir() async {
     try {
       final durum = await ApiService().getPuanDurumu(widget.complaintId);
-      if (mounted) setState(() => _durum = durum);
+      if (!mounted) return;
+      setState(() => _durum = durum);
+      if (widget.hemenSor && durum.puanVerilebilir && durum.puan == null) {
+        await _puanla();
+      }
     } catch (_) {
-      // Puan bilgisi alınamazsa sohbet etkilenmez; kart gösterilmez.
+      // Puan bilgisi alınamazsa sayfa etkilenmez; kart gösterilmez.
     }
   }
 
@@ -68,7 +62,7 @@ class _PuanKartiState extends State<PuanKarti> {
     if (durum == null || !durum.puanVerilebilir) return const SizedBox.shrink();
     final puan = durum.puan;
     return Container(
-      margin: const EdgeInsets.fromLTRB(10, 4, 10, 0),
+      margin: const EdgeInsets.symmetric(vertical: 8),
       padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
       decoration: BoxDecoration(
         color: Colors.amber.shade50,
@@ -80,7 +74,7 @@ class _PuanKartiState extends State<PuanKarti> {
           Expanded(
             child: Text(
               puan == null
-                  ? '${durum.moderatorAdi} ile görüşmen nasıldı?'
+                  ? 'Çözümü nasıl buldun?'
                   : 'Puanın: ${'★' * puan}${'☆' * (5 - puan)}',
               style: const TextStyle(fontSize: 13),
             ),
@@ -144,7 +138,6 @@ class _PuanFormuState extends State<_PuanFormu> {
 
   @override
   Widget build(BuildContext context) {
-    final rozetler = widget.durum.rozetler;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -156,18 +149,14 @@ class _PuanFormuState extends State<_PuanFormu> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '${widget.durum.moderatorAdi} ile görüşmeni değerlendir',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          const Text(
+            'Çözümü değerlendir',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
-          if (rozetler.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [for (final r in rozetler) Chip(label: Text('🏅 $r'))],
-            ),
-          ],
+          const Text(
+            'Diğer kullanıcılar yalnızca yıldızı görür, yorumun gösterilmez.',
+            style: TextStyle(fontSize: 12, color: Colors.black54),
+          ),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,

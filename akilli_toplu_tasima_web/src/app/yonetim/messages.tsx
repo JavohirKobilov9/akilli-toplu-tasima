@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, ChatMessage, ChatSummary, getMessages, sendMessage } from "../../lib/api";
 import ChatSummaryCard from "./chat-summary";
-import RatingCard from "../sikayetler/rating-card";
 import { QUICK_REPLIES } from "../../lib/quickReplies";
 import styles from "./admin-panel.module.css";
 
@@ -107,7 +106,6 @@ export default function Messages({ token, complaintId, showSummary = false, memb
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Mesajını yaz…" maxLength={1000} />
         <button type="submit" className={styles.primary} disabled={busy || !text.trim()}>Gönder</button>
       </form>
-      {member && <RatingCard token={token} complaintId={complaintId} refreshKey={items.length} />}
     </div>
   );
 }

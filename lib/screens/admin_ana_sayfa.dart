@@ -565,7 +565,8 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
                             '${sikayet.hat}'
                             '${sikayet.sorumluAdi != null ? '  •  Sorumlu: ${sikayet.sorumluAdi}' : ''}\n'
                             '${sikayet.kategori} • ${sikayet.durum}'
-                            '${sikayet.destekSayisi > 0 ? ' • ${sikayet.destekSayisi} destek' : ''}',
+                            '${sikayet.destekSayisi > 0 ? ' • ${sikayet.destekSayisi} destek' : ''}'
+                            '${sikayet.cozumPuani != null ? ' • ★ ${sikayet.cozumPuani}/5' : ''}',
                           ),
                           if (sikayet.oncelikliMi)
                             Container(
@@ -914,6 +915,8 @@ class _AdminSikayetDetaySayfasiState extends State<_AdminSikayetDetaySayfasi> {
                             _ => '-',
                           },
                         ),
+                      if (sikayet.cozumPuani != null)
+                        _bilgiSatiri('Çözüm puanı', '★ ${sikayet.cozumPuani}/5'),
                       const Divider(height: 26),
                       Text(
                         'Açıklama',

@@ -167,6 +167,7 @@ export default function ComplaintList({ token, mine, unread, onOpen, onError }: 
                 )}
               </span>
               <span className={styles.excerpt}>{c.description}</span>
+              {c.rating_score != null && <span className={styles.score}>★ {c.rating_score}/5</span>}
               <small>
                 {[mine ? null : c.user_display_name, c.category, lineLabel(c),
                   resolved && c.resolved_on ? `Çözüldü: ${when(c.resolved_on)}` : when(c.created_at),
