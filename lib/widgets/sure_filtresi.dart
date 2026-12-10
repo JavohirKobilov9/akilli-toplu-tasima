@@ -33,7 +33,10 @@ class SureCipleri extends StatelessWidget {
   final String secili;
   final ValueChanged<String> onChanged;
 
-  const SureCipleri({super.key, required this.secili, required this.onChanged});
+  /// "Tümü" seçeneği gizlenir (çözülenler en çok 30 gün listelenir).
+  final bool tumuGizli;
+
+  const SureCipleri({super.key, required this.secili, required this.onChanged, this.tumuGizli = false});
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +44,7 @@ class SureCipleri extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          for (final e in sureSecenekleri.entries)
+          for (final e in sureSecenekleri.entries.where((e) => !(tumuGizli && e.key == 'all')))
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(

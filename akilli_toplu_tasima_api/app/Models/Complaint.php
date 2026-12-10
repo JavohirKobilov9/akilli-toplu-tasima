@@ -53,15 +53,21 @@ class Complaint extends Model
             });
     }
 
-    // "Çözülenler" sekmesi: kapanmış çözümler (onaylanan, süre dolunca kapanan ve onay adımı
-    // olmayan eski kayıtlar). Onay bekleyenler hâlâ "Güncel"dedir.
+    // Çözülen şikayet bu kadar gün sonra arşive kalkar: üyelere görünmez, kayıt silinmez
+    // (sahibi ve personel görmeye devam eder; puan ve analizler korunur).
+    public const ARCHIVE_DAYS = 30;
+
+    // "Çözülenler" sekmesi: kapanmış ve arşive kalkmamış çözümler (onaylanan, süre dolunca kapanan
+    // ve onay adımı olmayan eski kayıtlar). Onay bekleyenler hâlâ "Güncel"dedir.
     public function scopeResolvedListed($query)
     {
         return $query->where('complaints.status', 'Çözüldü')
             ->where(function ($q) {
                 $q->whereNull('complaints.resolution_state')
                     ->orWhere('complaints.resolution_state', '!=', 'pending');
-            });
+            })
+            // Eski kayıtlarda çözüm zamanı yoksa son güncelleme kullanılır.
+            ->whereRaw('COALESCE(complaints.resolved_at, complaints.updated_at) >= ?', [now()->subDays(self::ARCHIVE_DAYS)]);
     }
 
     public function rating()

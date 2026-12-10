@@ -85,7 +85,12 @@ class _ToplulukSikayetleriSayfasiState
             onSelectionChanged: (s) => _sekmeDegistir(s.first),
           ),
           const SizedBox(height: 8),
-          SureCipleri(secili: _sure, onChanged: _sureDegistir),
+          SureCipleri(secili: _sure, onChanged: _sureDegistir, tumuGizli: _cozulenler),
+          if (_cozulenler)
+            const Text(
+              'Çözülen şikayetler 30 gün sonra arşive kaldırılır.',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
         ],
       ),
     );

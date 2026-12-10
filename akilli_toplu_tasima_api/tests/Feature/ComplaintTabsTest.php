@@ -98,12 +98,36 @@ class ComplaintTabsTest extends TestCase
         $this->assertSame(['bugun', 'gecen-ay', 'gecen-hafta'], $this->titles('?period=month'));
         $this->assertCount(4, $this->titles('?period=all'));
         $this->assertSame(['dun-cozuldu'], $this->titles('?tab=resolved&period=day'));
-        $this->assertSame(['cok-once-cozuldu', 'dun-cozuldu'], $this->titles('?tab=resolved'));
+        // 30 günden eski çözüm arşive kalkar; "tümü" seçilse de listelenmez.
+        $this->assertSame(['dun-cozuldu'], $this->titles('?tab=resolved'));
 
         $response = $this->getJson('/api/complaints?tab=resolved&period=day')->assertOk();
         $this->assertSame(39, $response->json('data.0.resolution_days'));
         $this->assertSame(1, $response->json('summary.resolved_last_30_days'));
         $this->assertEquals(39.2, $response->json('summary.average_resolution_days'));
+    }
+
+    public function test_old_resolutions_are_archived_but_not_deleted(): void
+    {
+        $owner = $this->user();
+        $old = $this->complaint('arsivlik', [
+            'user_id' => $owner->id, 'status' => 'Çözüldü',
+            'resolution_state' => 'confirmed', 'resolved_at' => now()->subDays(31),
+        ]);
+
+        Sanctum::actingAs($this->user());
+        $this->assertSame([], $this->titles('?tab=resolved'));
+        $this->getJson("/api/complaints/{$old->id}")->assertNotFound();
+
+        Sanctum::actingAs($owner);
+        $this->getJson("/api/complaints/{$old->id}")->assertOk();
+
+        $staff = $this->user();
+        $staff->forceFill(['role' => 'admin'])->save();
+        Sanctum::actingAs($staff);
+        $this->getJson("/api/complaints/{$old->id}")->assertOk();
+        $this->assertContains($old->id, array_column($this->getJson('/api/admin/complaints')->json('data'), 'id'));
+        $this->assertDatabaseHas('complaints', ['id' => $old->id]);
     }
 
     public function test_resolved_complaints_are_readable_but_closed_for_comments(): void

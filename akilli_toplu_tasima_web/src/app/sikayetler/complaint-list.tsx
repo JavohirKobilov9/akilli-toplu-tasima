@@ -144,10 +144,11 @@ export default function ComplaintList({ token, mine, unread, onOpen, onError }: 
           </select>
         )}
         {!mine && (
-          <PeriodSelect value={period} onChange={(p: CommunityPeriod) => setPeriod(p)} allLabel="Tümü"
+          <PeriodSelect value={period} onChange={(p: CommunityPeriod) => setPeriod(p)} allLabel="Tümü" hideAll={resolved}
             label={resolved ? "Çözülme zamanı" : "Yazılma zamanı"} />
         )}
       </div>
+      {!mine && resolved && <p className={panel.muted}>Çözülen şikayetler 30 gün sonra arşive kaldırılır.</p>}
       {!mine && shown.length > 0 && (
         <p className={styles.resultCount} role="status">
           {countText(shown.length, period, resolved ? "çözülen şikayet" : "şikayet")}{lineF ? ` · ${lineF}` : ""}
