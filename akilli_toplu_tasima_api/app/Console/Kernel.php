@@ -18,6 +18,8 @@ class Kernel extends ConsoleKernel
         $schedule->command('accounts:delete-expired-frozen')->dailyAt('03:00');
         $schedule->command('complaints:cleanup-orphan-media')->dailyAt('03:30');
         $schedule->command('complaints:auto-close-resolved')->dailyAt('04:00');
+        // Süresi dolan giriş anahtarları (30 gün + 1 gün) veritabanında birikmesin.
+        $schedule->command('sanctum:prune-expired --hours=24')->dailyAt('04:30');
     }
 
     /**

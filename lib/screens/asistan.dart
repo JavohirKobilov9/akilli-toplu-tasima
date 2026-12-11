@@ -22,14 +22,17 @@ class AsistanSayfasi extends StatefulWidget {
   /// Giriş yapmadan göz atma modunda şikayet formu yerine giriş istenir.
   final bool misafir;
 
-  const AsistanSayfasi({super.key, this.misafir = false});
+  /// Testlerde sahte servis verilebilir.
+  final ApiService? api;
+
+  const AsistanSayfasi({super.key, this.misafir = false, this.api});
 
   @override
   State<AsistanSayfasi> createState() => _AsistanSayfasiState();
 }
 
 class _AsistanSayfasiState extends State<AsistanSayfasi> {
-  final _api = ApiService();
+  late final ApiService _api = widget.api ?? ApiService();
   final _girdi = TextEditingController();
   final _kaydirma = ScrollController();
   final List<_Mesaj> _mesajlar = [];

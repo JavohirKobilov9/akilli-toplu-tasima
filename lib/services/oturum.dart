@@ -34,9 +34,11 @@ class Oturum {
 
   /// Oturum anahtarıyla gönderilmiş bir istek 401 aldıysa süre dolmuştur.
   /// (Anahtarsız istekler, örneğin yanlış şifre, bunu tetiklemez.)
-  static void kontrolEt(Map<String, String>? headers, int statusCode) {
-    if (statusCode == 401 && (headers?.containsKey('Authorization') ?? false)) {
-      suresiDoldu();
-    }
+  /// Süre doldu sayıldıysa true döner.
+  static bool kontrolEt(Map<String, String>? headers, int statusCode) {
+    final doldu =
+        statusCode == 401 && (headers?.containsKey('Authorization') ?? false);
+    if (doldu) suresiDoldu();
+    return doldu;
   }
 }

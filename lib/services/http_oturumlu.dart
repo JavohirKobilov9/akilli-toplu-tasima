@@ -18,6 +18,9 @@ Future<h.Response> get(Uri url, {Map<String, String>? headers}) =>
 Future<h.Response> post(Uri url, {Map<String, String>? headers, Object? body}) =>
     _kontrol(headers, h.post(url, headers: headers, body: body));
 
+Future<h.Response> put(Uri url, {Map<String, String>? headers, Object? body}) =>
+    _kontrol(headers, h.put(url, headers: headers, body: body));
+
 Future<h.Response> patch(Uri url, {Map<String, String>? headers, Object? body}) =>
     _kontrol(headers, h.patch(url, headers: headers, body: body));
 

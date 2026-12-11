@@ -13,6 +13,7 @@ import 'http_oturumlu.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/asistan.dart';
+import '../models/asistan_yonetim.dart';
 
 import '../models/line.dart';
 
@@ -782,6 +783,68 @@ class ApiService {
     return AsistanCevabi.fromJson(
       jsonDecode(response.body)['data'] as Map<String, dynamic>,
     );
+  }
+
+  // ---- Asistan yönetimi (yalnızca başyönetici) ----
+
+  Future<AsistanOzeti> asistanOzeti() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/super-admin/assistant/summary'),
+      headers: await _mesajHeaders(),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(_mesajHatasi(response, 'Asistan özeti alınamadı.'));
+    }
+    return AsistanOzeti.fromJson(
+      jsonDecode(response.body)['data'] as Map<String, dynamic>,
+    );
+  }
+
+  Future<List<HazirAsistanCevabi>> asistanHazirCevaplar() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/super-admin/assistant/answers'),
+      headers: await _mesajHeaders(),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(_mesajHatasi(response, 'Hazır cevaplar alınamadı.'));
+    }
+    return (jsonDecode(response.body)['data'] as List)
+        .map((e) => HazirAsistanCevabi.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> asistanCevapKaydet(HazirAsistanCevabi cevap) async {
+    final url = '$baseUrl/super-admin/assistant/answers';
+    final headers = await _mesajHeaders();
+    final body = jsonEncode(cevap.toJson());
+    final response = cevap.id == null
+        ? await http.post(Uri.parse(url), headers: headers, body: body)
+        : await http.put(Uri.parse('$url/${cevap.id}'), headers: headers, body: body);
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      throw Exception(_mesajHatasi(response, 'Cevap kaydedilemedi.'));
+    }
+  }
+
+  Future<void> asistanCevapSil(int id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/super-admin/assistant/answers/$id'),
+      headers: await _mesajHeaders(),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(_mesajHatasi(response, 'Cevap silinemedi.'));
+    }
+  }
+
+  /// Soruyu "ele alındı" yapar; cevaplanamayan listesinden kalkar.
+  Future<void> asistanSoruKapat(String norm) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/super-admin/assistant/handle'),
+      headers: await _mesajHeaders(),
+      body: jsonEncode({'norm': norm}),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(_mesajHatasi(response, 'Soru işaretlenemedi.'));
+    }
   }
 
   /// Asistan cevabına 👍 / 👎 (panelde cevaplanamayanlar ve işe yaramayanlar görünür).

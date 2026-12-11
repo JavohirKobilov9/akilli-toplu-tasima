@@ -21,6 +21,7 @@ import 'harita.dart';
 import 'hat_sorumlulari.dart';
 import 'hat_yonetimi.dart';
 import 'puan_rozetler.dart';
+import 'asistan_yonetimi.dart';
 import 'super_admin_analiz.dart';
 
 class AdminAnaSayfa extends StatefulWidget {
@@ -432,6 +433,17 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
                             Icons.supervisor_account_outlined,
                             'Moderatör Yönetimi',
                             _yardimciYoneticileriAc,
+                          ),
+                        // Asistanın cevaplayamadığı sorular ve hazır cevaplar: yalnızca başyönetici.
+                        if (_rol == 'super_admin')
+                          arac(
+                            Icons.smart_toy_outlined,
+                            'Asistan',
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const AsistanYonetimiSayfasi(),
+                              ),
+                            ),
                           ),
                         // Hangi personelin hangi hatlara baktığını yalnızca Yönetici belirler.
                         if (_rol == 'super_admin')
