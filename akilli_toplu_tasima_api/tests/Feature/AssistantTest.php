@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\Complaint;
 use App\Models\Line;
 use App\Models\Stop;
+use App\Models\User;
 use App\Support\Assistant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\UsesIsolatedSchema;
 use Tests\TestCase;
 
@@ -39,16 +42,18 @@ class AssistantTest extends TestCase
         }
     }
 
-    private function ask(string $message): array
+    private function ask(string $message, ?array $context = null): array
     {
-        return $this->postJson('/api/assistant', ['message' => $message])->assertOk()->assertJsonPath('success', true)->json('data');
+        return $this->postJson('/api/assistant', ['message' => $message] + ($context ? ['context' => $context] : []))
+            ->assertOk()->assertJsonPath('success', true)->json('data');
     }
 
     public function test_general_questions_get_clear_answers(): void
     {
         $how = $this->ask('Şikayet nasıl yapılır?');
         $this->assertStringContainsString('Şikayet oluştur', $how['answer']);
-        $this->assertSame('/sikayetler', $how['link']['href']);
+        $this->assertSame('/sikayetler?yeni=1', $how['link']['href']);
+        $this->assertSame('create', $how['link']['action']);
 
         $this->assertStringContainsString('7 gün', $this->ask('Şikayetim ne zaman cevaplanır?')['answer']);
         $this->assertStringContainsString('0378 227 10 25', $this->ask('Belediyeye nasıl ulaşırım')['answer']);
@@ -87,7 +92,7 @@ class AssistantTest extends TestCase
 
         // Gün biterse yarının ilk seferi söylenir.
         Carbon::setTestNow(Carbon::parse('2026-12-14 23:00', 'Europe/Istanbul'));
-        $late = $this->ask('BRT05 son sefer ne zaman')['answer'];
+        $late = $this->ask('BRT05 ne zaman kalkıyor')['answer'];
         $this->assertStringContainsString('kalan sefer görünmüyor', $late);
         $this->assertStringContainsString('Gidiş: 08:10', $late);
     }
@@ -116,5 +121,86 @@ class AssistantTest extends TestCase
         $this->assertTrue(Assistant::appliesOn('Salı - Cuma', 5));
         $this->assertFalse(Assistant::appliesOn('Pazartesi - Çarşamba - Perşembe', 2));
         $this->assertFalse(Assistant::appliesOn('Ring Servisi', 1));
+    }
+
+    public function test_follow_up_questions_use_the_previous_line(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-14 08:30', 'Europe/Istanbul')); // Pazartesi
+        $first = $this->ask('BRT05 ne zaman kalkıyor?');
+        $this->assertSame(['line' => 'BRT05'], $first['context']);
+
+        $saturday = $this->ask('peki cumartesi?', $first['context']);
+        $this->assertStringContainsString('Cumartesi seferleri', $saturday['answer']);
+        $this->assertStringContainsString('Gidiş: 10:00', $saturday['answer']);
+        $this->assertSame(['line' => 'BRT05'], $saturday['context']);
+
+        $back = $this->ask('peki dönüş?', $first['context'])['answer'];
+        $this->assertStringContainsString('Dönüş: 08:50', $back);
+        $this->assertStringNotContainsString('Gidiş', $back);
+
+        $this->assertStringContainsString('ilk sefer:', $this->ask('yarın ilk sefer', $first['context'])['answer']);
+        $this->assertStringContainsString('Gidiş: 09:30', $this->ask('BRT05 son sefer', null)['answer']);
+        // Bağlam yoksa ve hat söylenmediyse hat sorulur.
+        $this->assertStringContainsString('anlayamadım', $this->ask('peki yarın?')['answer']);
+    }
+
+    public function test_small_typos_are_understood(): void
+    {
+        $this->assertStringContainsString('Şikayet oluştur', $this->ask('şikayat nasıl yapılır')['answer']);
+        $this->assertStringContainsString('0378 227 10 25', $this->ask('iletisim bilgilrei')['answer']);
+        $this->assertStringContainsString('BRT05', $this->ask('hat 5 hangi duraklardan geciyor')['answer']);
+        $this->assertStringContainsString('BRT05', $this->ask('brt-5 ne zaman kalkıyor')['answer']);
+    }
+
+    public function test_describing_a_problem_prepares_the_complaint_form(): void
+    {
+        $owner = User::factory()->create();
+        $other = Complaint::create(['user_id' => $owner->id, 'title' => 'Kirli', 'category' => 'Araç Temizliği', 'description' => 'Kirli araç.',
+            'status' => 'Beklemede', 'line_id' => $this->line->id]);
+
+        $reply = $this->ask('BRT05 otobüsü çok kirliydi, koltuklar pis');
+        $this->assertStringContainsString('Araç Temizliği', $reply['answer']);
+        $this->assertStringContainsString('1 açık şikayet', $reply['answer']);
+        $this->assertSame('create', $reply['link']['action']);
+        $this->assertSame('Araç Temizliği', $reply['link']['draft']['category']);
+        $this->assertSame('BRT05', $reply['link']['draft']['line_code']);
+        $this->assertSame('/sikayetler?yeni=1', $reply['link']['href']);
+
+        $this->assertStringContainsString('112', $this->ask('otobüste kaza oldu şoför çok hızlı gidiyordu')['answer']);
+        // Soru ya da kısa ifade şikayet taslağı üretmez.
+        $this->assertArrayNotHasKey('draft', $this->ask('BRT05 durakları')['link'] ?? []);
+        $this->assertArrayNotHasKey('draft', $this->ask('Durak nerede')['link'] ?? []);
+    }
+
+    public function test_my_complaints_need_login_and_only_show_own_summary(): void
+    {
+        $guest = $this->ask('şikayetlerim ne durumda?');
+        $this->assertStringContainsString('giriş yapmanız', $guest['answer']);
+        $this->assertSame('login', $guest['link']['action']);
+
+        $me = User::factory()->create();
+        $stranger = User::factory()->create();
+        $mk = function ($owner, $title, $status, $state = null) {
+            $c = new Complaint();
+            $c->forceFill(['user_id' => $owner->id, 'title' => $title, 'category' => 'Diğer', 'description' => 'Metin metin metin.',
+                'status' => $status, 'resolution_state' => $state, 'line_id' => $this->line->id])->save();
+
+            return $c;
+        };
+        $mk($me, 'Sabah seferi geç geldi', 'Beklemede');
+        $mk($me, 'Koltuklar kirliydi', 'Çözüldü', 'pending');
+        $mk($stranger, 'Başkasının gizli şikayeti', 'Beklemede');
+
+        Sanctum::actingAs($me);
+        $mine = $this->ask('kaç şikayetim çözüldü')['answer'];
+        $this->assertStringContainsString('Toplam 2 şikayetiniz', $mine);
+        $this->assertStringContainsString('1 şikayetinizde çözüm onayınızı', $mine);
+        $this->assertStringContainsString('Sabah seferi geç geldi', $mine);
+        $this->assertStringNotContainsString('Başkasının', $mine);
+
+        $staff = User::factory()->create();
+        $staff->forceFill(['role' => 'admin'])->save();
+        Sanctum::actingAs($staff);
+        $this->assertStringContainsString('vatandaş hesapları', $this->ask('şikayetlerim')['answer']);
     }
 }

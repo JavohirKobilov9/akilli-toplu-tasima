@@ -7,6 +7,7 @@ import '../services/push_notification_service.dart';
 import '../utils/kurum.dart';
 import '../widgets/giris_gerekli.dart';
 
+import 'asistan.dart';
 import 'hakkinda.dart';
 import 'harita.dart';
 import 'mesaj_kutusu.dart';
@@ -384,6 +385,18 @@ class _AnaSayfaState extends State<AnaSayfa> with WidgetsBindingObserver {
             const SizedBox(height: 12),
           ],
         ),
+      ),
+
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'asistan',
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AsistanSayfasi(misafir: widget.misafir),
+          ),
+        ),
+        icon: const Icon(Icons.smart_toy_outlined),
+        label: const Text('Bana sor'),
       ),
 
       bottomNavigationBar: NavigationBar(

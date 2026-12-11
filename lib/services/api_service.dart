@@ -12,6 +12,8 @@ import 'package:http/http.dart' as http;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/asistan.dart';
+
 import '../models/line.dart';
 
 import '../models/line_schedule.dart';
@@ -755,6 +757,30 @@ class ApiService {
     return DestekDurumu(
       int.tryParse('${data['support_count']}') ?? 0,
       data['supported_by_me'] == true,
+    );
+  }
+
+  /// Akıllı Taşıt Asistanı. Giriş yapılmışsa oturum anahtarı da gönderilir;
+  /// böylece "şikayetlerim ne durumda?" gibi sorular kişiye özel cevaplanır.
+  Future<AsistanCevabi> asistanSor(
+    String mesaj, {
+    Map<String, dynamic>? baglam,
+  }) async {
+    final token = await getToken();
+    final response = await http.post(
+      Uri.parse('$baseUrl/assistant'),
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({'message': mesaj, 'context': ?baglam}),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Asistana ulaşılamadı.');
+    }
+    return AsistanCevabi.fromJson(
+      jsonDecode(response.body)['data'] as Map<String, dynamic>,
     );
   }
 

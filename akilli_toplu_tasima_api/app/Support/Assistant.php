@@ -2,8 +2,11 @@
 
 namespace App\Support;
 
+use App\Models\Complaint;
 use App\Models\Line;
 use App\Models\Stop;
+use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,10 +22,22 @@ class Assistant
     private const GENERIC = ['onu', 'alti', 'ustu', 'kavsagi', 'kavsak', 'mahallesi', 'mahalle', 'durak', 'duragi', 'mudurlugu',
         'komutanligi', 'merkez', 'yeni', 'eski', 'isikli', 'geciti', 'gecit', 'karsisi', 'okulu', 'sitesi', 'mevkii'];
 
-    public static function reply(string $message): array
+    /**
+     * @param  array{line?: string}  $context  Önceki cevaptan dönen bağlam ("peki yarın?" gibi devam soruları için).
+     * @param  User|null  $user  Giriş yapmış kullanıcı; kişiye özel sorular için.
+     */
+    public static function reply(string $message, array $context = [], ?User $user = null): array
     {
-        $t = self::norm($message);
+        $out = self::route($message, self::norm($message), $context, $user);
+        $line = $out['_line'] ?? (is_string($context['line'] ?? null) ? $context['line'] : null);
+        unset($out['_line']);
+        $out['context'] = $line ? ['line' => $line] : null;
 
+        return $out;
+    }
+
+    private static function route(string $message, string $t, array $context, ?User $user): array
+    {
         if ($t === '') {
             return self::help();
         }
@@ -40,7 +55,7 @@ class Assistant
                 "Şifrenizi unuttuysanız giriş ekranında “Şifremi unuttum”u seçin; e-postanıza ya da telefonunuza bir kod gönderilir.\n"
                 ."Üye değilseniz “Kayıt ol” ile hesap açabilirsiniz. Güvenlik için 3 kez yanlış şifre girerseniz şifrenizi sıfırlamanız gerekir.",
                 ['Şikayet nasıl yapılır?'],
-                ['label' => 'Giriş yap', 'href' => '/sikayetler']
+                self::link('Giriş yap', '/sikayetler', 'login')
             );
         }
         if (self::any($t, ['puan', 'yildiz', 'degerlendir'])) {
@@ -64,13 +79,21 @@ class Assistant
                 ['Şikayetim ne zaman cevaplanır?']
             );
         }
+        // Kişiye özel: "şikayetlerim ne durumda?", "kaç şikayetim çözüldü?"
+        if (self::any($t, ['sikayetlerim', 'sikayetimin', 'sikayetim ne durum', 'sikayetim durum', 'kac sikayet'])) {
+            return self::myComplaints($user);
+        }
+        // Sorun anlatıyorsa kategori önerilir ve şikayet formu hazır açılır.
+        if ($draft = self::draftFrom($message, $t)) {
+            return $draft;
+        }
         if (self::any($t, ['sikayet']) && self::any($t, ['durum', 'takip', 'ne zaman', 'cevap', 'sonuc', 'yanit', 'cozul', 'ilerle', 'bekl'])) {
             return self::answer(
                 "Şikayetinizin durumunu “Şikayetlerim” bölümünden görebilirsiniz: Beklemede → İnceleniyor → Çözüldü ya da Reddedildi. "
                 ."Durum değiştikçe bildirim alırsınız, ilgili moderatörle mesajlaşabilirsiniz.\n"
                 .'Çözüm bildirilirse sizden onay istenir; 7 gün yanıt vermezseniz şikayet kendiliğinden kapanır.',
                 ['Şikayet durumları ne demek?', 'İletişim bilgileri'],
-                ['label' => 'Şikayetlerim', 'href' => '/sikayetler']
+                self::link('Şikayetlerim', '/sikayetler', 'mine')
             );
         }
         if (self::any($t, ['sikayet', 'bildir', 'oneri'])) {
@@ -78,13 +101,21 @@ class Assistant
                 "Şikayet ya da öneri göndermek için:\n1. Giriş yapın ya da kayıt olun.\n2. “Şikayet oluştur” bölümünden hattı, durağı ve kategoriyi seçin.\n"
                 ."3. Sorunu kısaca yazın; isterseniz fotoğraf ya da video ekleyip konumu işaretleyin.\n4. Gönderin; durumunu “Şikayetlerim” bölümünden takip edin.",
                 ['Şikayetim ne zaman cevaplanır?', 'Şikayet durumları ne demek?'],
-                ['label' => 'Şikayet oluştur', 'href' => '/sikayetler']
+                self::link('Şikayet oluştur', '/sikayetler?yeni=1', 'create')
             );
         }
 
-        if ($line = self::findLine($t)) {
-            return self::any($t, ['sefer', 'saat', 'kalk', 'kacta', 'ne zaman', 'sonraki', 'otobus'])
-                ? self::departures($line)
+        $line = self::findLine($t);
+        // Devam sorusu: "peki yarın?", "dönüş seferleri?" → önceki konuşmadaki hat.
+        if (!$line && ($context['line'] ?? null) && self::any($t, ['peki', 'yarin', 'bugun', 'donus', 'gidis', 'ilk', 'son', 'hafta', 'pazar', 'cumartesi', 'pazartesi', 'sali', 'carsamba', 'persembe', 'cuma'])) {
+            $line = Line::where('is_active', true)->where('code', $context['line'])->first();
+            if ($line) {
+                return self::departures($line, $t);
+            }
+        }
+        if ($line) {
+            return self::any($t, ['sefer', 'saat', 'kalk', 'kacta', 'ne zaman', 'sonraki', 'otobus', 'yarin', 'donus', 'gidis', 'ilk', 'son'])
+                ? self::departures($line, $t)
                 : self::lineInfo($line);
         }
         if (self::any($t, ['hangi hat', 'hatlar', 'hat listesi', 'kac hat'])) {
@@ -126,7 +157,7 @@ class Assistant
             config('kurum.ad')."\nAdres: ".config('kurum.adres')."\nTelefon: ".config('kurum.telefon')
             ."\nE-posta: ".config('kurum.eposta')."\nWeb: ".config('kurum.web'),
             ['Şikayet nasıl yapılır?'],
-            ['label' => 'Web sitesi', 'href' => config('kurum.web')]
+            self::link('Web sitesi', config('kurum.web'), 'url')
         );
     }
 
@@ -149,7 +180,7 @@ class Assistant
             ? "\nBu hattın durak sırası sistemde henüz yer almıyor; güzergâh adı yukarıdaki gibidir."
             : "\nDurak sırası: ".$stops->implode(' → ');
 
-        return self::answer($text, ["{$line->code} ne zaman kalkıyor?", 'Şikayet nasıl yapılır?']);
+        return self::answer($text, ["{$line->code} ne zaman kalkıyor?", 'Şikayet nasıl yapılır?']) + ['_line' => $line->code];
     }
 
     private static function stopLines(Stop $stop): array
@@ -162,16 +193,24 @@ class Assistant
         return self::answer($text, ['Hangi hatlar var?', 'Şikayet nasıl yapılır?']);
     }
 
-    private static function departures(Line $line): array
+    // Sefer saatleri. Soruda gün ("yarın", "pazar"), yön ("dönüş") ve "ilk/son sefer" varsa ona göre cevaplanır.
+    private static function departures(Line $line, string $t = ''): array
     {
         $now = now('Europe/Istanbul');
         $rows = DB::table('line_schedules')->where('line_id', $line->id)->get(['service_period', 'direction', 'departure_time']);
+        $wantDirection = self::any($t, ['donus']) ? 'Dönüş' : (self::any($t, ['gidis']) ? 'Gidiş' : null);
+        $day = self::parseDay($t, $now);
+        $isToday = $day->isSameDay($now);
 
-        $listFor = function (int $isoDay) use ($rows) {
+        $listFor = function (Carbon $date) use ($rows, $wantDirection) {
             $out = [];
             foreach ($rows as $r) {
-                if (self::appliesOn((string) $r->service_period, $isoDay)) {
-                    $out[$r->direction ?: 'Tek yön'][] = substr((string) $r->departure_time, 0, 5);
+                $direction = $r->direction ?: 'Tek yön';
+                if ($wantDirection && $direction !== $wantDirection) {
+                    continue;
+                }
+                if (self::appliesOn((string) $r->service_period, $date->dayOfWeekIso)) {
+                    $out[$direction][] = substr((string) $r->departure_time, 0, 5);
                 }
             }
             foreach ($out as $d => $times) {
@@ -181,13 +220,37 @@ class Assistant
 
             return $out;
         };
-
+        $dayName = $day->copy()->locale('tr')->dayName;
         $head = "{$line->code} · {$line->name}";
-        $today = $listFor($now->dayOfWeekIso);
+        $follow = ["{$line->code} yarın ilk sefer ne zaman?", "{$line->code} dönüş seferleri", "{$line->code} hangi duraklardan geçiyor?"];
+        $note = "\nSaatler hat çizelgesindeki kalkış saatleridir.";
+        $times = $listFor($day);
+
+        if (self::any($t, ['ilk', 'son']) && $times) {
+            $first = self::any($t, ['ilk']);
+            $parts = [];
+            foreach ($times as $direction => $list) {
+                $parts[] = "{$direction}: ".($first ? $list[0] : end($list));
+            }
+
+            return self::answer("{$head}\n".($isToday ? 'Bugün' : $dayName).' '.($first ? 'ilk' : 'son')." sefer:\n".implode("\n", $parts).$note, $follow) + ['_line' => $line->code];
+        }
+        if (!$isToday) {
+            if (!$times) {
+                return self::answer("{$head}\n{$dayName} günü için sefer saati bilgisi bulunamadı.", $follow) + ['_line' => $line->code];
+            }
+            $parts = [];
+            foreach ($times as $direction => $list) {
+                $parts[] = "{$direction}: ".implode(', ', array_slice($list, 0, 8)).(count($list) > 8 ? ' … (toplam '.count($list).')' : '');
+            }
+
+            return self::answer("{$head}\n{$dayName} seferleri:\n".implode("\n", $parts).$note, $follow) + ['_line' => $line->code];
+        }
+
         $clock = $now->format('H:i');
         $lines = [];
-        foreach ($today as $direction => $times) {
-            $next = array_slice(array_values(array_filter($times, fn ($x) => $x > $clock)), 0, 4);
+        foreach ($times as $direction => $list) {
+            $next = array_slice(array_values(array_filter($list, fn ($x) => $x > $clock)), 0, 4);
             if ($next) {
                 $lines[] = "{$direction}: ".implode(', ', $next);
             }
@@ -195,17 +258,101 @@ class Assistant
         if ($lines) {
             $text = "{$head}\nBugün ({$clock} itibarıyla) sonraki seferler:\n".implode("\n", $lines);
         } else {
-            $tomorrowIso = $now->copy()->addDay()->dayOfWeekIso;
+            $tomorrow = $now->copy()->addDay();
             $first = [];
-            foreach ($listFor($tomorrowIso) as $direction => $times) {
-                $first[] = "{$direction}: {$times[0]}";
+            foreach ($listFor($tomorrow) as $direction => $list) {
+                $first[] = "{$direction}: {$list[0]}";
             }
             $text = $head."\nBugün için kalan sefer görünmüyor.".($first
-                ? "\nYarın ({$now->copy()->addDay()->locale('tr')->dayName}) ilk seferler:\n".implode("\n", $first)
+                ? "\nYarın ({$tomorrow->copy()->locale('tr')->dayName}) ilk seferler:\n".implode("\n", $first)
                 : "\nBu hat için sefer saati bilgisi bulunamadı.");
         }
 
-        return self::answer($text."\nSaatler hat çizelgesindeki kalkış saatleridir.", ["{$line->code} hangi duraklardan geçiyor?", 'Şikayet nasıl yapılır?']);
+        return self::answer($text.$note, $follow) + ['_line' => $line->code];
+    }
+
+    // "yarın", "pazar", "hafta sonu" gibi ifadelerden tarih; yoksa bugün.
+    private static function parseDay(string $t, Carbon $now): Carbon
+    {
+        if (self::any($t, ['yarin'])) {
+            return $now->copy()->addDay();
+        }
+        $names = ['pazartesi' => 1, 'sali' => 2, 'carsamba' => 3, 'persembe' => 4, 'cuma' => 5, 'cumartesi' => 6, 'pazar' => 7];
+        foreach (explode(' ', $t) as $w) {
+            foreach ($names as $name => $iso) {
+                if ($w === $name || ($name === 'cuma' && $w === 'cumaya')) {
+                    return $now->copy()->addDays(($iso - $now->dayOfWeekIso + 7) % 7);
+                }
+            }
+        }
+        if (self::any($t, ['hafta sonu'])) {
+            return $now->copy()->addDays((6 - $now->dayOfWeekIso + 7) % 7);
+        }
+        if (self::any($t, ['hafta ici'])) {
+            return $now->dayOfWeekIso <= 5 ? $now->copy() : $now->copy()->addDays(8 - $now->dayOfWeekIso);
+        }
+
+        return $now->copy();
+    }
+
+    // Giriş yapmış vatandaşın şikayet özeti.
+    private static function myComplaints(?User $user): array
+    {
+        if (!$user) {
+            return self::answer('Şikayetlerinizi görmek için giriş yapmanız gerekir.', ['Şikayet nasıl yapılır?'], self::link('Giriş yap', '/sikayetler', 'login'));
+        }
+        if ($user->isAdmin()) {
+            return self::answer('Bu özellik vatandaş hesapları içindir. Yönetim panelinden şikayetleri görebilirsiniz.', ['İletişim bilgileri']);
+        }
+        $rows = Complaint::where('user_id', $user->id)->latest()->get(['title', 'status', 'resolution_state', 'created_at']);
+        if ($rows->isEmpty()) {
+            return self::answer('Henüz bir şikayetiniz yok. İsterseniz sorununuzu buraya yazın, şikayet formunu sizin için hazırlayayım.', ['Şikayet nasıl yapılır?']);
+        }
+        $count = fn (string $status) => $rows->where('status', $status)->count();
+        $waiting = $rows->where('status', 'Çözüldü')->where('resolution_state', 'pending')->count();
+        $text = "Toplam {$rows->count()} şikayetiniz var: Beklemede {$count('Beklemede')}, İnceleniyor {$count('İnceleniyor')}, Çözüldü {$count('Çözüldü')}, Reddedildi {$count('Reddedildi')}.";
+        if ($waiting > 0) {
+            $text .= "\n{$waiting} şikayetinizde çözüm onayınızı bekliyoruz.";
+        }
+        $text .= "\n\nSon şikayetleriniz:\n".$rows->take(3)->map(fn ($c) => "• {$c->title} — {$c->status}")->implode("\n");
+
+        return self::answer($text, ['Şikayet durumları ne demek?'], self::link('Şikayetlerim', '/sikayetler', 'mine'));
+    }
+
+    // Soru değil de sorun anlatılıyorsa: kategori önerisi, benzer açık şikayet sayısı ve hazır form.
+    private static function draftFrom(string $message, string $t): ?array
+    {
+        if (strlen($t) < 14 || count(explode(' ', $t)) < 3 || self::any($t, ['duraklari', 'duraklar', 'guzergahi', 'nereden', 'nereye', 'hatlari', 'hangi', 'ne zaman', 'kacta', 'nasil', 'nerede', 'nedir', 'kalkis', 'kalkiyor', 'sefer saat', 'saat kac', 'kac dakika'])) {
+            return null;
+        }
+        $category = ComplaintInsights::suggestCategory($message)['category'];
+        if ($category === null) {
+            return null;
+        }
+        $line = self::findLine($t);
+        $query = Complaint::publiclyListed()->whereIn('complaints.status', ['Beklemede', 'İnceleniyor'])
+            ->where('complaints.category', $category)->where('complaints.created_at', '>=', now()->subDays(30));
+        if ($line) {
+            $query->where('complaints.line_id', $line->id);
+        }
+        $open = $query->count();
+
+        $text = "Anlattığınız konu “{$category}” kategorisine uygun görünüyor.";
+        if ($open > 0) {
+            $text .= "\nSon 30 günde ".($line ? "{$line->code} hattında" : 'benzer')." {$open} açık şikayet var; aynı sorunu yaşıyorsanız ‘Ben de yaşıyorum’ ile destek verebilirsiniz.";
+        }
+        if (ComplaintInsights::urgencyReasons($message, '')) {
+            $text .= "\nCan güvenliğini tehdit eden bir durum varsa hemen ".config('kurum.acil').'’yi arayın.';
+        }
+        $text .= "\nŞikayet formunu bu bilgilerle sizin için hazırladım.";
+        $draft = ['title' => mb_strimwidth(trim($message), 0, 60, '…'), 'description' => trim($message), 'category' => $category, 'line_code' => $line?->code];
+
+        return self::answer($text, ['Şikayetim ne zaman cevaplanır?'], self::link('Şikayet formunu aç', '/sikayetler?yeni=1', 'create', $draft));
+    }
+
+    private static function link(string $label, string $href, string $action, ?array $draft = null): array
+    {
+        return ['label' => $label, 'href' => $href, 'action' => $action] + ($draft ? ['draft' => $draft] : []);
     }
 
     // ---- Yardımcılar ----
@@ -233,7 +380,7 @@ class Assistant
 
     private static function findLine(string $t): ?Line
     {
-        if (preg_match('/\bbrt ?0*(\d{1,2})\b/', $t, $m) || preg_match('/\b0*(\d{1,2}) ?(?:numarali |nolu |no lu )?hat/', $t, $m)) {
+        if (preg_match('/\bbrt ?0*(\d{1,2})\b/', $t, $m) || preg_match('/\b0*(\d{1,2}) ?(?:numarali |nolu |no lu )?hat/', $t, $m) || preg_match('/\bhat 0*(\d{1,2})\b/', $t, $m)) {
             return Line::where('is_active', true)->where('code', sprintf('BRT%02d', (int) $m[1]))->first();
         }
 
@@ -253,7 +400,7 @@ class Assistant
                     continue;
                 }
                 foreach ($words as $w) {
-                    if (str_starts_with($w, $part)) {
+                    if (str_starts_with($w, $part) || (strlen($part) >= 6 && strlen($w) >= 5 && levenshtein(substr($w, 0, strlen($part)), $part) <= 1)) {
                         $score++;
                         break;
                     }
@@ -302,12 +449,23 @@ class Assistant
         return trim(preg_replace('/[^a-z0-9]+/', ' ', $s));
     }
 
-    // Sözcük başı eşleşmesi: "sikayet" → "sikayetim", "sikayetler".
+    // Sözcük başı eşleşmesi: "sikayet" → "sikayetim", "sikayetler". Tek sözcüklük uzun köklerde
+    // küçük yazım hataları da tolere edilir ("sikayat", "iletism").
     private static function any(string $t, array $stems): bool
     {
+        $tokens = explode(' ', $t);
         foreach ($stems as $stem) {
             if (str_contains(' '.$t, ' '.$stem)) {
                 return true;
+            }
+            $len = strlen($stem);
+            if ($len >= 5 && !str_contains($stem, ' ') && !ctype_digit($stem)) {
+                $limit = $len >= 8 ? 2 : 1;
+                foreach ($tokens as $token) {
+                    if (strlen($token) >= $len - 1 && levenshtein(substr($token, 0, $len), $stem) <= $limit) {
+                        return true;
+                    }
+                }
             }
         }
 

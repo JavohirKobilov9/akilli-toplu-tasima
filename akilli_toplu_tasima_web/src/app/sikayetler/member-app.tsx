@@ -7,7 +7,7 @@ import { hasStaffSession, isStaff, MemberSession, openStaffPanel, readSession, w
 import LiveMap from "../components/live-map";
 import AuthForms from "./auth-forms";
 import ComplaintDetail from "./complaint-detail";
-import ComplaintForm from "./complaint-form";
+import ComplaintForm, { ComplaintDraft, takeDraft } from "./complaint-form";
 import ComplaintList from "./complaint-list";
 import Inbox from "./inbox";
 import Notifications from "./notifications";
@@ -32,6 +32,8 @@ export default function MemberApp() {
   const [notice, setNotice] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("community");
   const [openId, setOpenId] = useState<number | null>(null);
+  // Asistanın hazırladığı şikayet taslağı (varsa form bununla açılır).
+  const [draft, setDraft] = useState<ComplaintDraft | null>(null);
   const [unread, setUnread] = useState<Record<number, number>>({});
   const [notificationCount, setNotificationCount] = useState(0);
 
@@ -40,6 +42,11 @@ export default function MemberApp() {
     const id = Number(params.get("id"));
     if (Number.isInteger(id) && id > 0) setOpenId(id);
     setRegister(params.has("kayit"));
+    if (params.has("yeni")) {
+      setTab("new");
+      setDraft(takeDraft());
+      window.history.replaceState(null, "", "/sikayetler");
+    }
     const existing = readSession();
     // Personel vatandaş sekmelerini hiç görmez.
     if (existing && isStaff(existing.user)) { openStaffPanel(existing); return; }
@@ -142,7 +149,7 @@ export default function MemberApp() {
           onDeleted={() => { open(null); setTab("mine"); }}
           onRead={refreshUnread} />
       ) : tab === "new" ? (
-        <ComplaintForm {...shared} onCreated={(id) => { setTab("mine"); open(id); }} />
+        <ComplaintForm {...shared} draft={draft} onCreated={(id) => { setTab("mine"); open(id); }} />
       ) : tab === "messages" ? (
         <Inbox {...shared} onOpenComplaint={open} onRead={refreshUnread} />
       ) : tab === "notifications" ? (

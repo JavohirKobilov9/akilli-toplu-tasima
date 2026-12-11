@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "api", "runtimeExecutable": "php", "runtimeArgs": ["akilli_toplu_tasima_api/artisan", "serve", "--port=8000"], "port": 8000 },
+    { "name": "web", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "akilli_toplu_tasima_web", "run", "dev"], "port": 3000 }
+  ]
+}

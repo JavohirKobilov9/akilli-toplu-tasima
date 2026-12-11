@@ -10,15 +10,33 @@ import styles from "./member.module.css";
 
 type Position = { latitude: number; longitude: number };
 
+// Asistanın hazırladığı taslak. Metin adres çubuğuna konmaz; sekme içinde sessionStorage ile taşınır.
+export type ComplaintDraft = { title: string; description: string; category: string; line_code: string | null };
+const DRAFT_KEY = "assistant_draft";
+
+export function saveDraft(draft: ComplaintDraft) {
+  try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* depolama kapalıysa form boş açılır */ }
+}
+
+export function takeDraft(): ComplaintDraft | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    sessionStorage.removeItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as ComplaintDraft) : null;
+  } catch {
+    return null;
+  }
+}
+
 // Mobildeki "Şikayet Oluştur" ekranının karşılığı: aynı alanlar, kategoriler, kurallar ve mesajlar.
-export default function ComplaintForm({ token, onCreated, onError }: {
-  token: string; onCreated: (id: number) => void; onError: (error: unknown) => boolean;
+export default function ComplaintForm({ token, draft, onCreated, onError }: {
+  token: string; draft?: ComplaintDraft | null; onCreated: (id: number) => void; onError: (error: unknown) => boolean;
 }) {
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("");
+  const [title, setTitle] = useState(draft?.title ?? "");
+  const [category, setCategory] = useState(draft?.category ?? "");
   const [lineId, setLineId] = useState("");
   const [stopId, setStopId] = useState("");
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(draft?.description ?? "");
   const [media, setMedia] = useState<File | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [lines, setLines] = useState<AdminLine[] | null>(null);
@@ -36,7 +54,13 @@ export default function ComplaintForm({ token, onCreated, onError }: {
 
   const loadLines = useCallback(() => {
     setLinesFailed(false);
-    getPublicLines().then(setLines).catch(() => setLinesFailed(true));
+    getPublicLines().then((all) => {
+      setLines(all);
+      // Taslakta hat varsa seçili gelir.
+      const match = draft?.line_code ? all.find((l) => l.code === draft.line_code) : null;
+      if (match) setLineId(String(match.id));
+    }).catch(() => setLinesFailed(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Konum mobildeki gibi otomatik alınır.

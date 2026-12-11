@@ -4,10 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Bot, RotateCcw, Send, X } from "lucide-react";
 import { apiRequest } from "../../lib/api";
 import { KURUM, telLink } from "../../lib/kurum";
+import { readSession } from "../../lib/memberSession";
+import { ComplaintDraft, saveDraft } from "../sikayetler/complaint-form";
 import styles from "./assistant.module.css";
 
-type Reply = { answer: string; suggestions: string[]; link?: { label: string; href: string } };
-type Message = { from: "bot" | "user"; text: string; link?: Reply["link"] };
+type Link = { label: string; href: string; action?: string; draft?: ComplaintDraft };
+type Reply = { answer: string; suggestions: string[]; link?: Link; context?: { line: string } | null };
+type Message = { from: "bot" | "user"; text: string; link?: Link };
 
 // Sunucuya ulaşılamazsa gösterilen hazır başlangıç.
 const OFFLINE: Reply = {
@@ -22,6 +25,8 @@ export default function Assistant() {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  // Önceki cevaptan gelen bağlam ("peki yarın?" gibi devam soruları için).
+  const context = useRef<Reply["context"]>(null);
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -31,7 +36,10 @@ export default function Assistant() {
     setSuggestions([]);
     let reply: Reply;
     try {
-      reply = (await apiRequest<{ data: Reply }>("/assistant", null, { method: "POST", body: JSON.stringify({ message }) })).data;
+      // Giriş yapılmışsa oturum anahtarı gönderilir; "şikayetlerim ne durumda?" gibi sorular kişiye özel cevaplanır.
+      const token = readSession()?.token ?? null;
+      reply = (await apiRequest<{ data: Reply }>("/assistant", token, { method: "POST", body: JSON.stringify({ message, context: context.current ?? undefined }) })).data;
+      context.current = reply.context ?? null;
     } catch {
       reply = OFFLINE;
     }
@@ -59,6 +67,7 @@ export default function Assistant() {
 
   function reset() {
     setMessages([]);
+    context.current = null;
     void ask("merhaba", false);
   }
 
@@ -85,7 +94,8 @@ export default function Assistant() {
           <div key={i} className={m.from === "bot" ? styles.bot : styles.user}>
             <p>{m.text}</p>
             {m.link && (
-              <a href={m.link.href} target={m.link.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer">{m.link.label} →</a>
+              <a href={m.link.href} target={m.link.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer"
+                onClick={() => { if (m.link?.draft) saveDraft(m.link.draft); }}>{m.link.label} →</a>
             )}
           </div>
         ))}

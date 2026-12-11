@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../models/asistan.dart';
 import '../models/line.dart';
 import '../models/stop.dart';
 import '../services/api_service.dart';
@@ -71,6 +72,26 @@ class _SikayetOlusturSayfasiState
     'Diğer',
   ];
 
+  // Asistanın hazırladığı taslak (varsa form bununla açılır).
+  SikayetTaslagi? _taslak;
+  bool _taslakOkundu = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_taslakOkundu) return;
+    _taslakOkundu = true;
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is SikayetTaslagi) {
+      _taslak = args;
+      _baslikController.text = args.baslik;
+      _aciklamaController.text = args.aciklama;
+      if (_kategoriler.contains(args.kategori)) {
+        _secilenKategori = args.kategori;
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -117,6 +138,18 @@ class _SikayetOlusturSayfasiState
         _hatlar = hatlar;
         _hatlarYukleniyor = false;
       });
+
+      // Taslakta hat varsa seçili gelir.
+      final kod = _taslak?.hatKodu;
+      if (kod != null) {
+        for (final h in hatlar) {
+          if (h.code == kod) {
+            setState(() => _secilenHat = h);
+            _duraklariGetir(h.id);
+            break;
+          }
+        }
+      }
     } catch (e) {
       if (!mounted) return;
 
