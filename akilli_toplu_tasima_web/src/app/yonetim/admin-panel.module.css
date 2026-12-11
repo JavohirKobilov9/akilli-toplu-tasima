@@ -218,3 +218,8 @@
 .modal label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; color: #142c4d; }
 .modal textarea { font: inherit; font-weight: 400; padding: 10px 12px; border: 1px solid #c9d3e3; border-radius: 8px; resize: vertical; }
 .modalActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.hint { margin: -6px 0 12px; color: #5b6b82; font-size: 13px; }
+.notice { background: #e8f5ef; color: #1f6b52; border: 1px solid #bfe3d3; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
+.stack { display: flex; flex-direction: column; gap: 12px; max-width: 640px; }
+.stack label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; }
+.stack input:not([type=checkbox]), .stack textarea { padding: 10px 12px; border: 1px solid #c9d3e3; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400; }

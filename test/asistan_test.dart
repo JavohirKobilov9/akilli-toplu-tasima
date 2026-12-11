@@ -19,10 +19,12 @@ void main() {
         },
       },
       'context': {'line': 'BRT05'},
+      'log_id': 42,
     });
 
     expect(cevap.oneriler, hasLength(1));
     expect(cevap.baglam, {'line': 'BRT05'});
+    expect(cevap.kayitNo, 42);
     expect(cevap.baglanti?.eylem, 'create');
     expect(cevap.baglanti?.taslak?.kategori, 'Araç Temizliği');
     expect(cevap.baglanti?.taslak?.hatKodu, 'BRT05');
@@ -36,5 +38,6 @@ void main() {
     });
     expect(cevap.baglanti, isNull);
     expect(cevap.baglam, isNull);
+    expect(cevap.kayitNo, isNull);
   });
 }

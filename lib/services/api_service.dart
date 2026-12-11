@@ -784,6 +784,19 @@ class ApiService {
     );
   }
 
+  /// Asistan cevabına 👍 / 👎 (panelde cevaplanamayanlar ve işe yaramayanlar görünür).
+  Future<void> asistanGeriBildirim(int kayitNo, bool isYaradi) async {
+    try {
+      await http.post(
+        Uri.parse('$baseUrl/assistant/feedback'),
+        headers: {'Accept': 'application/json', 'Content-Type': 'application/json'},
+        body: jsonEncode({'log_id': kayitNo, 'helpful': isYaradi}),
+      );
+    } catch (_) {
+      // Geri bildirim isteğe bağlıdır; hata kullanıcıya gösterilmez.
+    }
+  }
+
   /// Başlık/açıklamadaki anahtar kelimelere göre kategori önerisi.
   /// Dönen: (kategori, anahtar kelime) ya da null.
   Future<(String, String)?> kategoriOner(String metin) async {

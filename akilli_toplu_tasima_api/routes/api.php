@@ -89,6 +89,8 @@ Route::get('/lines/{line}/schedules', [
 // Akıllı Taşıt Asistanı (girişsiz, sınırlı sayıda soru)
 Route::post('/assistant', [\App\Http\Controllers\Api\AssistantController::class, 'reply'])
     ->middleware('throttle:30,1');
+Route::post('/assistant/feedback', [\App\Http\Controllers\Api\AssistantController::class, 'feedback'])
+    ->middleware('throttle:60,1');
 
 // ----------------------------------------------------
 // GİRİŞ YAPMIŞ KULLANICI İŞLEMLERİ
@@ -131,6 +133,16 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('throttle:20,1');
     Route::get('/moderator/performance', [\App\Http\Controllers\Api\ModeratorRatingController::class, 'mine'])
         ->middleware(\App\Http\Middleware\EnsureAdmin::class);
+    // Asistan yönetimi (başyönetici): istatistik, cevaplanamayan sorular ve hazır cevaplar.
+    Route::middleware(\App\Http\Middleware\EnsureAdmin::class)->prefix('super-admin/assistant')->group(function () {
+        $c = \App\Http\Controllers\Api\AssistantAdminController::class;
+        Route::get('/summary', [$c, 'summary']);
+        Route::post('/handle', [$c, 'handle']);
+        Route::get('/answers', [$c, 'index']);
+        Route::post('/answers', [$c, 'store']);
+        Route::put('/answers/{answer}', [$c, 'update']);
+        Route::delete('/answers/{answer}', [$c, 'destroy']);
+    });
     Route::get('/super-admin/moderator-performance', [\App\Http\Controllers\Api\ModeratorRatingController::class, 'overview'])
         ->middleware(\App\Http\Middleware\EnsureAdmin::class);
 

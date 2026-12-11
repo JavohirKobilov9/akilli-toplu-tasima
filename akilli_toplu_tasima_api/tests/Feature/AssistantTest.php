@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\AssistantAnswer;
+use App\Models\AssistantLog;
 use App\Models\Complaint;
 use App\Models\Line;
 use App\Models\Stop;
@@ -202,5 +204,116 @@ class AssistantTest extends TestCase
         $staff->forceFill(['role' => 'admin'])->save();
         Sanctum::actingAs($staff);
         $this->assertStringContainsString('vatandaş hesapları', $this->ask('şikayetlerim')['answer']);
+    }
+
+    private function superAdmin(): User
+    {
+        $u = User::factory()->create();
+        $u->forceFill(['role' => 'super_admin'])->save();
+
+        return $u;
+    }
+
+    public function test_questions_are_logged_without_user_and_feedback_is_saved(): void
+    {
+        $miss = $this->ask('kuyruk numarası nasıl alınır');
+        $this->assertArrayNotHasKey('_miss', $miss);
+        $hit = $this->ask('iletişim bilgileri');
+        $this->ask('merhaba'); // otomatik karşılama kaydedilmez
+
+        $this->assertSame(2, AssistantLog::count());
+        $this->assertFalse(AssistantLog::find($miss['log_id'])->answered);
+        $this->assertTrue(AssistantLog::find($hit['log_id'])->answered);
+        $this->assertSame(['id', 'question', 'question_norm', 'answered', 'helpful', 'handled_at', 'created_at'], array_keys(AssistantLog::first()->getAttributes()));
+
+        $this->postJson('/api/assistant/feedback', ['log_id' => $hit['log_id'], 'helpful' => false])->assertOk();
+        $this->assertFalse(AssistantLog::find($hit['log_id'])->helpful);
+        $this->postJson('/api/assistant/feedback', ['log_id' => $hit['log_id']])->assertStatus(422);
+    }
+
+    public function test_custom_answers_from_the_panel_are_used_and_inactive_ones_are_not(): void
+    {
+        AssistantAnswer::create(['title' => 'Kayıp eşya', 'keywords' => 'kayıp eşya, unuttum, eşyamı', 'answer' => 'Kayıp eşya için Zabıta Müdürlüğü’ne başvurun.']);
+        AssistantAnswer::create(['title' => 'Eski', 'keywords' => 'otopark', 'answer' => 'Pasif cevap.', 'is_active' => false]);
+
+        $this->assertStringContainsString('Zabıta', $this->ask('Otobüste çantamı unuttum')['answer']);
+        $this->assertStringContainsString('Zabıta', $this->ask('kayıp eşya nereye')['answer']);
+        $this->assertStringNotContainsString('Pasif', $this->ask('otopark nerede')['answer']);
+    }
+
+    public function test_general_figures_are_answered_without_personal_data(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-15 12:00', 'Europe/Istanbul'));
+        $u = User::factory()->create();
+        $mk = function ($status, $created, $resolved = null) use ($u) {
+            $c = new Complaint();
+            $c->forceFill(['user_id' => $u->id, 'title' => 'Gizli başlık', 'category' => 'Sefer Gecikmesi', 'description' => 'Açıklama metni burada.',
+                'status' => $status, 'line_id' => $this->line->id, 'created_at' => $created, 'resolved_at' => $resolved])->save();
+        };
+        $mk('Çözüldü', '2026-12-02 09:00', '2026-12-04 09:00');
+        $mk('Çözüldü', '2026-12-03 09:00', '2026-12-07 09:00');
+        $mk('Çözüldü', '2026-12-05 09:00', '2026-12-11 09:00');
+        $mk('Beklemede', '2026-12-10 09:00');
+        $mk('Çözüldü', '2026-11-10 09:00', '2026-11-12 09:00'); // geçen ay
+
+        $text = $this->ask('bu ay kaç şikayet çözüldü?')['answer'];
+        $this->assertStringContainsString('Aralık ayında 4 şikayet alındı, 3 şikayet çözüldü', $text);
+        $this->assertStringContainsString('1 şikayet beklemede', $text);
+        $this->assertStringContainsString('ortalama çözüm süresi 3,5 gündür', $text);
+        $this->assertStringNotContainsString('Gizli başlık', $text);
+        $this->assertStringContainsString('ortalama çözüm süresi', $this->ask('ortalama çözüm süresi nedir')['answer']);
+        // "şikayetim" kişisel sorudur, genel rakam değildir.
+        $this->assertStringContainsString('giriş yapmanız', $this->ask('kaç şikayetim var')['answer']);
+    }
+
+    public function test_only_super_admin_manages_the_assistant(): void
+    {
+        $citizen = User::factory()->create();
+        $mod = User::factory()->create();
+        $mod->forceFill(['role' => 'admin'])->save();
+        $payload = ['title' => 'Kart ücreti', 'keywords' => 'kart ücreti, bilet', 'answer' => 'Tam bilet ücreti belediyeden öğrenilebilir.'];
+
+        $this->getJson('/api/super-admin/assistant/summary')->assertUnauthorized();
+        Sanctum::actingAs($citizen);
+        $this->getJson('/api/super-admin/assistant/summary')->assertForbidden();
+        Sanctum::actingAs($mod);
+        $this->getJson('/api/super-admin/assistant/summary')->assertForbidden();
+        $this->postJson('/api/super-admin/assistant/answers', $payload)->assertForbidden();
+
+        Sanctum::actingAs($this->superAdmin());
+        $id = $this->postJson('/api/super-admin/assistant/answers', $payload)->assertCreated()->json('data.id');
+        $this->postJson('/api/super-admin/assistant/answers', ['keywords' => 'ab,c'] + $payload)->assertStatus(422);
+        $this->putJson("/api/super-admin/assistant/answers/{$id}", ['is_active' => false] + $payload)->assertOk();
+        $this->assertFalse(AssistantAnswer::find($id)->is_active);
+        $this->getJson('/api/super-admin/assistant/answers')->assertOk()->assertJsonCount(1, 'data');
+        $this->deleteJson("/api/super-admin/assistant/answers/{$id}")->assertOk();
+        $this->assertSame(0, AssistantAnswer::count());
+    }
+
+    public function test_summary_groups_unanswered_questions_and_handle_hides_them(): void
+    {
+        foreach (['Kuyruk numarası nasıl alınır', 'kuyruk numarası nasıl alınır', 'Kuyruk numarası nasıl alınır'] as $q) {
+            $this->ask($q);
+        }
+        $this->ask('rastgele bir şey yazıyorum burada');
+        $liked = $this->ask('iletişim bilgileri');
+        $this->postJson('/api/assistant/feedback', ['log_id' => $liked['log_id'], 'helpful' => true]);
+        $bad = $this->ask('BRT05 durakları');
+        $this->postJson('/api/assistant/feedback', ['log_id' => $bad['log_id'], 'helpful' => false]);
+
+        Sanctum::actingAs($this->superAdmin());
+        $sum = $this->getJson('/api/super-admin/assistant/summary')->assertOk()->json('data');
+        $this->assertSame(6, $sum['total']);
+        $this->assertSame(2, $sum['answered']);
+        $this->assertSame(4, $sum['unanswered']);
+        $this->assertSame(1, $sum['helpful_up']);
+        $this->assertSame(1, $sum['helpful_down']);
+        $this->assertSame(3, $sum['unanswered_questions'][0]['count']);
+        $this->assertCount(2, $sum['unanswered_questions']);
+        $this->assertSame('BRT05 durakları', $sum['disliked_questions'][0]['question']);
+
+        $this->postJson('/api/super-admin/assistant/handle', ['norm' => $sum['unanswered_questions'][0]['norm']])->assertOk()->assertJsonPath('data.handled', 3);
+        $after = $this->getJson('/api/super-admin/assistant/summary')->json('data');
+        $this->assertCount(1, $after['unanswered_questions']);
     }
 }

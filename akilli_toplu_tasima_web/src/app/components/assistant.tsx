@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, RotateCcw, Send, X } from "lucide-react";
+import { Bot, RotateCcw, Send, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { apiRequest } from "../../lib/api";
 import { KURUM, telLink } from "../../lib/kurum";
 import { readSession } from "../../lib/memberSession";
@@ -9,8 +9,8 @@ import { ComplaintDraft, saveDraft } from "../sikayetler/complaint-form";
 import styles from "./assistant.module.css";
 
 type Link = { label: string; href: string; action?: string; draft?: ComplaintDraft };
-type Reply = { answer: string; suggestions: string[]; link?: Link; context?: { line: string } | null };
-type Message = { from: "bot" | "user"; text: string; link?: Link };
+type Reply = { answer: string; suggestions: string[]; link?: Link; context?: { line: string } | null; log_id?: number };
+type Message = { from: "bot" | "user"; text: string; link?: Link; logId?: number; vote?: boolean };
 
 // Sunucuya ulaşılamazsa gösterilen hazır başlangıç.
 const OFFLINE: Reply = {
@@ -43,7 +43,7 @@ export default function Assistant() {
     } catch {
       reply = OFFLINE;
     }
-    setMessages((m) => [...m, { from: "bot", text: reply.answer, link: reply.link }]);
+    setMessages((m) => [...m, { from: "bot", text: reply.answer, link: reply.link, logId: reply.log_id }]);
     setSuggestions(reply.suggestions);
     setBusy(false);
   }
@@ -63,6 +63,14 @@ export default function Assistant() {
     if (!value || busy) return;
     setText("");
     void ask(value);
+  }
+
+  // 👍 / 👎: cevabın işe yarayıp yaramadığı panelde başyöneticiye görünür.
+  function vote(index: number, helpful: boolean) {
+    const logId = messages[index]?.logId;
+    if (logId === undefined || messages[index].vote !== undefined) return;
+    setMessages((m) => m.map((x, i) => (i === index ? { ...x, vote: helpful } : x)));
+    void apiRequest("/assistant/feedback", null, { method: "POST", body: JSON.stringify({ log_id: logId, helpful }) }).catch(() => {});
   }
 
   function reset() {
@@ -93,6 +101,17 @@ export default function Assistant() {
         {messages.map((m, i) => (
           <div key={i} className={m.from === "bot" ? styles.bot : styles.user}>
             <p>{m.text}</p>
+            {m.logId !== undefined && (
+              <div className={styles.vote} role="group" aria-label="Bu cevap işinize yaradı mı?">
+                {m.vote === undefined ? (
+                  <>
+                    <span>İşe yaradı mı?</span>
+                    <button type="button" onClick={() => vote(i, true)} aria-label="Evet, işe yaradı"><ThumbsUp size={14} /></button>
+                    <button type="button" onClick={() => vote(i, false)} aria-label="Hayır, işe yaramadı"><ThumbsDown size={14} /></button>
+                  </>
+                ) : <span role="status">Geri bildiriminiz için teşekkürler.</span>}
+              </div>
+            )}
             {m.link && (
               <a href={m.link.href} target={m.link.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer"
                 onClick={() => { if (m.link?.draft) saveDraft(m.link.draft); }}>{m.link.label} →</a>

@@ -10,8 +10,10 @@ class _Mesaj {
   final bool asistan;
   final String metin;
   final AsistanBaglantisi? baglanti;
+  final int? kayitNo;
+  bool? oy;
 
-  const _Mesaj(this.asistan, this.metin, [this.baglanti]);
+  _Mesaj(this.asistan, this.metin, [this.baglanti, this.kayitNo]);
 }
 
 /// Akıllı Taşıt Asistanı: hat, sefer, şikayet süreci ve iletişim sorularını
@@ -69,7 +71,9 @@ class _AsistanSayfasiState extends State<AsistanSayfasi> {
     }
     if (!mounted) return;
     setState(() {
-      _mesajlar.add(_Mesaj(true, cevap.cevap, cevap.baglanti));
+      _mesajlar.add(
+        _Mesaj(true, cevap.cevap, cevap.baglanti, cevap.kayitNo),
+      );
       _oneriler = cevap.oneriler;
       _bekliyor = false;
     });
@@ -99,6 +103,12 @@ class _AsistanSayfasiState extends State<AsistanSayfasi> {
     setState(() => _mesajlar.clear());
     _baglam = null;
     _sor('merhaba', goster: false);
+  }
+
+  void _oyVer(_Mesaj m, bool isYaradi) {
+    if (m.kayitNo == null || m.oy != null) return;
+    setState(() => m.oy = isYaradi);
+    _api.asistanGeriBildirim(m.kayitNo!, isYaradi);
   }
 
   Future<void> _baglantiyiAc(AsistanBaglantisi b) async {
@@ -161,7 +171,7 @@ class _AsistanSayfasiState extends State<AsistanSayfasi> {
               children: [
                 for (final m in _mesajlar) _balon(m, renk),
                 if (_bekliyor)
-                  _balon(const _Mesaj(true, '● ● ●'), renk, yaziyor: true),
+                  _balon(_Mesaj(true, '● ● ●'), renk, yaziyor: true),
                 if (!_bekliyor && _oneriler.isNotEmpty)
                   Wrap(
                     spacing: 8,
@@ -252,6 +262,44 @@ class _AsistanSayfasiState extends State<AsistanSayfasi> {
                 height: 1.4,
               ),
             ),
+            if (m.asistan && m.kayitNo != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: m.oy == null
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'İşe yaradı mı?',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Evet, işe yaradı',
+                            visualDensity: VisualDensity.compact,
+                            iconSize: 18,
+                            onPressed: () => _oyVer(m, true),
+                            icon: const Icon(Icons.thumb_up_outlined),
+                          ),
+                          IconButton(
+                            tooltip: 'Hayır, işe yaramadı',
+                            visualDensity: VisualDensity.compact,
+                            iconSize: 18,
+                            onPressed: () => _oyVer(m, false),
+                            icon: const Icon(Icons.thumb_down_outlined),
+                          ),
+                        ],
+                      )
+                    : Text(
+                        'Geri bildiriminiz için teşekkürler.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+              ),
             if (m.baglanti != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),

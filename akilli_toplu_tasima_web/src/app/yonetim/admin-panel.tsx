@@ -16,6 +16,7 @@ import MyAccount from "./account";
 import StaffManager from "./staff-manager";
 import Conversations from "./conversations";
 import PerformancePanel from "./performance";
+import AssistantManager from "./assistant-manager";
 import AnalyticsPanel from "./analytics";
 import Timeline from "./timeline";
 import ReplyBox from "./reply-box";
@@ -157,7 +158,7 @@ function Dashboard({ token, user, onSignOut, onNameChange }: {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<number | null>(null);
-  const [tab, setTab] = useState<"complaints" | "analytics" | "map" | "lines" | "messages" | "performance" | "staff" | "account">("complaints");
+  const [tab, setTab] = useState<"complaints" | "analytics" | "map" | "lines" | "messages" | "performance" | "assistant" | "staff" | "account">("complaints");
   const [adminLines, setAdminLines] = useState<AdminLine[]>([]);
   const [unreadTotal, setUnreadTotal] = useState(0);
   const [staff, setStaff] = useState<StaffMember[]>([]);
@@ -279,7 +280,7 @@ function Dashboard({ token, user, onSignOut, onNameChange }: {
       {error && <div className={styles.error} role="alert">{error}</div>}
 
       <div className={styles.tabs} role="tablist" aria-label="Bölümler">
-        {([["complaints", "Şikayetler"], ["analytics", "Analiz"], ["messages", "Mesajlar"], ["performance", "Puan ve Rozetler"], ["map", "Harita"], ["lines", "Hatlar"], ["staff", "Moderatör Yönetimi"], ["account", "Hesabım"]] as const).filter(([id]) => id !== "staff" || user.role === "super_admin").map(([id, label]) => (
+        {([["complaints", "Şikayetler"], ["analytics", "Analiz"], ["messages", "Mesajlar"], ["performance", "Puan ve Rozetler"], ["map", "Harita"], ["lines", "Hatlar"], ["assistant", "Asistan"], ["staff", "Moderatör Yönetimi"], ["account", "Hesabım"]] as const).filter(([id]) => (id !== "staff" && id !== "assistant") || user.role === "super_admin").map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={`${styles.tab} ${tab === id ? styles.tabActive : ""}`} onClick={() => setTab(id)}>
             {label}{id === "messages" && unreadTotal > 0 && <span className={styles.tabBadge}>{unreadTotal}</span>}
           </button>
@@ -294,6 +295,7 @@ function Dashboard({ token, user, onSignOut, onNameChange }: {
       )}
       {tab === "analytics" && <AnalyticsPanel token={token} />}
       {tab === "performance" && <PerformancePanel token={token} manager={user.role === "super_admin"} />}
+      {tab === "assistant" && user.role === "super_admin" && <AssistantManager token={token} />}
       {tab === "account" && <MyAccount token={token} lines={adminLines} onNameChange={onNameChange} />}
       {tab === "staff" && user.role === "super_admin" && <StaffManager token={token} isManager onChanged={() => void load()} />}
       {tab === "map" && (<>

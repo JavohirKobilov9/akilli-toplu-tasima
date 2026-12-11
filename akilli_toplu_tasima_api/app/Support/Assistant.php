@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\AssistantAnswer;
 use App\Models\Complaint;
 use App\Models\Line;
 use App\Models\Stop;
@@ -47,6 +48,10 @@ class Assistant
                 ['Şikayet nasıl yapılır?', 'İletişim bilgileri']
             );
         }
+        // Belediyenin panelden yazdığı cevaplar (anahtar sözcük geçerse).
+        if ($custom = self::customAnswer($t)) {
+            return $custom;
+        }
         if (self::any($t, ['iletisim', 'telefon', 'adres', 'eposta', 'e posta', 'mail', 'ulas', 'belediye'])) {
             return self::contact();
         }
@@ -80,8 +85,12 @@ class Assistant
             );
         }
         // Kişiye özel: "şikayetlerim ne durumda?", "kaç şikayetim çözüldü?"
-        if (self::any($t, ['sikayetlerim', 'sikayetimin', 'sikayetim ne durum', 'sikayetim durum', 'kac sikayet'])) {
+        if (self::any($t, ['sikayetlerim', 'sikayetimin', 'sikayetim ne durum', 'sikayetim durum', 'kac sikayetim'])) {
             return self::myComplaints($user);
+        }
+        // Genel rakamlar: "bu ay kaç şikayet çözüldü?", "ortalama çözüm süresi".
+        if (self::any($t, ['istatistik', 'ortalama', 'cozum suresi', 'ne kadar surede']) || (self::any($t, ['sikayet']) && self::any($t, ['bu ay', 'bu hafta', 'toplam', 'kac']))) {
+            return self::stats($t);
         }
         // Sorun anlatıyorsa kategori önerilir ve şikayet formu hazır açılır.
         if ($draft = self::draftFrom($message, $t)) {
@@ -138,7 +147,7 @@ class Assistant
             'Bunu tam anlayamadım. Hat kodu (örneğin '.self::sampleLine().'), durak adı ya da şikayet süreciyle ilgili sorabilirsiniz. '
             .'Cevap bulamazsanız '.config('kurum.ad').'’ni '.config('kurum.telefon').' numarasından arayabilirsiniz.',
             self::suggestions()
-        );
+        ) + ['_miss' => true];
     }
 
     // ---- Cevaplar ----
@@ -293,6 +302,64 @@ class Assistant
         }
 
         return $now->copy();
+    }
+
+    /** @return string[] Panelden girilen anahtar sözcükler (sadeleştirilmiş, en az 3 harf). */
+    public static function keywordList(string $keywords): array
+    {
+        $out = [];
+        foreach (preg_split('/[,\n;]+/u', $keywords) ?: [] as $k) {
+            $k = self::norm($k);
+            if (mb_strlen($k) >= 3) {
+                $out[$k] = true;
+            }
+        }
+
+        return array_keys($out);
+    }
+
+    private static function customAnswer(string $t): ?array
+    {
+        foreach (AssistantAnswer::where('is_active', true)->orderBy('id')->get() as $item) {
+            foreach (self::keywordList($item->keywords) as $keyword) {
+                if (self::any($t, [$keyword])) {
+                    return self::answer($item->answer, ['Şikayet nasıl yapılır?', 'İletişim bilgileri']);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    // Genel şikayet rakamları (kişi bilgisi içermez). Soruda "bu hafta" geçerse hafta, aksi halde ay.
+    private static function stats(string $t): array
+    {
+        $now = now('Europe/Istanbul');
+        $week = self::any($t, ['bu hafta', 'haftalik']);
+        $start = $week ? $now->copy()->startOfWeek() : $now->copy()->startOfMonth();
+        $label = $week ? 'Bu hafta' : $now->copy()->locale('tr')->monthName.' ayında';
+        $since = $start->copy()->utc();
+
+        $received = Complaint::where('created_at', '>=', $since)->count();
+        $resolved = Complaint::where('status', 'Çözüldü')->whereRaw('COALESCE(resolved_at, updated_at) >= ?', [$since])->count();
+        $open = Complaint::whereIn('status', ['Beklemede', 'İnceleniyor'])->count();
+        $topCategory = Complaint::where('created_at', '>=', $since)->selectRaw('category, count(*) as c')
+            ->groupBy('category')->orderByDesc('c')->first();
+
+        $days = Complaint::where('status', 'Çözüldü')->whereNotNull('resolved_at')->where('resolved_at', '>=', now()->subDays(90))
+            ->get(['created_at', 'resolved_at'])
+            ->map(fn ($c) => max(0, $c->created_at->diffInMinutes($c->resolved_at)) / 1440);
+        $fmt = fn (float $n) => number_format($n, 1, ',', '.');
+
+        $text = "{$label} {$received} şikayet alındı, {$resolved} şikayet çözüldü. Şu an {$open} şikayet beklemede ya da inceleniyor.";
+        if ($topCategory && $received > 0) {
+            $text .= "\nEn çok şikayet edilen konu: {$topCategory->category} ({$topCategory->c}).";
+        }
+        $text .= $days->count() >= 3
+            ? "\nSon 90 günde çözülen şikayetlerde ortalama çözüm süresi {$fmt($days->avg())} gündür."
+            : "\nOrtalama çözüm süresini hesaplamak için henüz yeterli çözülmüş şikayet yok.";
+
+        return self::answer($text, ['Şikayet nasıl yapılır?', 'Şikayetim ne zaman cevaplanır?']);
     }
 
     // Giriş yapmış vatandaşın şikayet özeti.
