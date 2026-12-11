@@ -46,7 +46,9 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Giriş anahtarları 30 gün (43200 dk) sonra geçersiz olur; kullanıcı yeniden giriş yapar.
+    // Çalınan bir anahtar sonsuza kadar geçerli kalmasın diye. .env ile değiştirilebilir.
+    'expiration' => env('SANCTUM_TOKEN_EXPIRATION_MINUTES', 43200),
 
     /*
     |--------------------------------------------------------------------------
