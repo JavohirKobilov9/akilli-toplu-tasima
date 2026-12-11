@@ -86,6 +86,10 @@ Route::get('/lines/{line}/schedules', [
     'schedules'
 ]);
 
+// Akıllı Taşıt Asistanı (girişsiz, sınırlı sayıda soru)
+Route::post('/assistant', [\App\Http\Controllers\Api\AssistantController::class, 'reply'])
+    ->middleware('throttle:30,1');
+
 // ----------------------------------------------------
 // GİRİŞ YAPMIŞ KULLANICI İŞLEMLERİ
 // ----------------------------------------------------
