@@ -14,6 +14,8 @@ class SahteApi extends ApiService {
   final kaydedilenler = <HazirAsistanCevabi>[];
   final silinenler = <int>[];
   bool kapatildiktanSonraBos = false;
+  final talepler = <String>[];
+  bool talepHatasi = false;
 
   @override
   Future<AsistanCevabi> asistanSor(String mesaj, {Map<String, dynamic>? baglam}) async {
@@ -29,6 +31,17 @@ class SahteApi extends ApiService {
       oneriler: [],
       kayitNo: 5,
     );
+  }
+
+  @override
+  Future<(int, bool)> asistanYetkiliyeIlet({
+    required String soru,
+    required List<Map<String, String>> sohbet,
+    String? hatKodu,
+  }) async {
+    if (talepHatasi) throw Exception('Talep iletilemedi.');
+    talepler.add(soru);
+    return (77, talepler.length > 1);
   }
 
   @override
@@ -81,6 +94,42 @@ class SahteApi extends ApiService {
 }
 
 void main() {
+  testWidgets('Asistan: 👎 verilince yetkiliye ulaşma teklif edilir ve talep iletilir', (tester) async {
+    final api = SahteApi();
+    await tester.pumpWidget(MaterialApp(home: AsistanSayfasi(api: api)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Hangi hatlar var?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Hayır, işe yaramadı'));
+    await tester.pumpAndSettle();
+    expect(api.geriBildirimler, [(5, false)]);
+    expect(find.textContaining('müsait olduğunda size dönüş yapar'), findsOneWidget);
+
+    await tester.tap(find.text('Yetkili ile iletişime geç'));
+    await tester.pumpAndSettle();
+    expect(api.talepler, ['Hangi hatlar var?']);
+    expect(find.textContaining('Talebiniz yetkiliye iletildi'), findsOneWidget);
+    expect(find.text('Mesajlarım'), findsOneWidget);
+    // Buton kullanıldıktan sonra tekrar çıkmaz.
+    expect(find.text('Yetkili ile iletişime geç'), findsNothing);
+  });
+
+  testWidgets('Asistan: talep iletilemezse hata gösterilir ve buton geri gelir', (tester) async {
+    final api = SahteApi()..talepHatasi = true;
+    await tester.pumpWidget(MaterialApp(home: AsistanSayfasi(api: api)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hangi hatlar var?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Hayır, işe yaramadı'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Yetkili ile iletişime geç'));
+    await tester.pumpAndSettle();
+    expect(find.text('Talep iletilemedi.'), findsOneWidget);
+    expect(find.text('Yetkili ile iletişime geç'), findsOneWidget);
+  });
+
   testWidgets('Asistan: karşılama, hazır soru, cevap ve 👍 geri bildirimi', (tester) async {
     final api = SahteApi();
     await tester.pumpWidget(MaterialApp(home: AsistanSayfasi(api: api)));

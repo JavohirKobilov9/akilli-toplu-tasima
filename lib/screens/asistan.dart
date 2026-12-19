@@ -5,6 +5,7 @@ import '../models/asistan.dart';
 import '../services/api_service.dart';
 import '../utils/kurum.dart';
 import '../widgets/giris_gerekli.dart';
+import 'mesaj_kutusu.dart';
 
 class _Mesaj {
   final bool asistan;
@@ -12,8 +13,17 @@ class _Mesaj {
   final AsistanBaglantisi? baglanti;
   final int? kayitNo;
   bool? oy;
+  // Altında "Yetkili ile iletişime geç" butonu çıkar; kullanılınca kapanır.
+  bool teklif;
+  bool kullanildi = false;
 
-  _Mesaj(this.asistan, this.metin, [this.baglanti, this.kayitNo]);
+  _Mesaj(
+    this.asistan,
+    this.metin, [
+    this.baglanti,
+    this.kayitNo,
+    this.teklif = false,
+  ]);
 }
 
 /// Akıllı Taşıt Asistanı: hat, sefer, şikayet süreci ve iletişim sorularını
@@ -40,6 +50,8 @@ class _AsistanSayfasiState extends State<AsistanSayfasi> {
   List<String> _oneriler = [];
   Map<String, dynamic>? _baglam;
   bool _bekliyor = false;
+  // Arka arkaya cevaplanamayan soru sayısı.
+  int _kacirilan = 0;
 
   @override
   void initState() {
@@ -73,9 +85,11 @@ class _AsistanSayfasiState extends State<AsistanSayfasi> {
       );
     }
     if (!mounted) return;
+    _kacirilan = cevap.cevaplanamadi ? _kacirilan + 1 : 0;
+    final teklif = _kacirilan >= 2 && cevap.baglanti?.eylem != 'handoff';
     setState(() {
       _mesajlar.add(
-        _Mesaj(true, cevap.cevap, cevap.baglanti, cevap.kayitNo),
+        _Mesaj(true, cevap.cevap, cevap.baglanti, cevap.kayitNo, teklif),
       );
       _oneriler = cevap.oneriler;
       _bekliyor = false;
@@ -105,13 +119,89 @@ class _AsistanSayfasiState extends State<AsistanSayfasi> {
   void _yenile() {
     setState(() => _mesajlar.clear());
     _baglam = null;
+    _kacirilan = 0;
     _sor('merhaba', goster: false);
+  }
+
+  /// Sohbeti özetiyle bir talebe çevirir; yetkili müsait olunca "Mesajlarım"dan yanıt yazar.
+  Future<void> _yetkiliyeIlet(_Mesaj m) async {
+    if (widget.misafir) {
+      girisGerekliGoster(context);
+      return;
+    }
+    setState(() {
+      m.kullanildi = true;
+      _bekliyor = true;
+    });
+    final sorular = _mesajlar.where((x) => !x.asistan).toList();
+    final soru = sorular.isEmpty
+        ? 'Yetkiliyle görüşmek istiyorum'
+        : sorular.last.metin;
+    final sohbet = _mesajlar
+        .skip(_mesajlar.length > 8 ? _mesajlar.length - 8 : 0)
+        .map(
+          (x) => {
+            'from': x.asistan ? 'bot' : 'user',
+            'text': x.metin.length > 600 ? x.metin.substring(0, 600) : x.metin,
+          },
+        )
+        .toList();
+    try {
+      final (_, mevcut) = await _api.asistanYetkiliyeIlet(
+        soru: soru,
+        sohbet: sohbet,
+        hatKodu: _baglam?['line']?.toString(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _mesajlar.add(
+          _Mesaj(
+            true,
+            '${mevcut ? 'Zaten açık bir talebiniz var; yeni sorunuzu ona ekledim. ' : 'Talebiniz yetkiliye iletildi. '}'
+            'Yetkili müsait olduğunda size dönüş yapacak, beklemeniz yeterli. '
+            'Yanıt gelince bildirim alırsınız; “Mesajlarım” bölümünden de okuyabilirsiniz.',
+            const AsistanBaglantisi(
+              etiket: 'Mesajlarım',
+              href: '',
+              eylem: 'messages',
+            ),
+          ),
+        );
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        m.kullanildi = false;
+        _mesajlar.add(
+          _Mesaj(true, e.toString().replaceFirst('Exception: ', '')),
+        );
+      });
+    } finally {
+      if (mounted) setState(() => _bekliyor = false);
+      _asagiKaydir();
+    }
   }
 
   void _oyVer(_Mesaj m, bool isYaradi) {
     if (m.kayitNo == null || m.oy != null) return;
-    setState(() => m.oy = isYaradi);
+    setState(() {
+      m.oy = isYaradi;
+      // Cevap yetmediyse yetkiliye ulaşma seçeneği sunulur.
+      if (!isYaradi) {
+        _mesajlar.add(
+          _Mesaj(
+            true,
+            'Cevap işinize yaramadıysa bir yetkiliyle iletişime geçebilirsiniz. '
+            'Yetkili müsait olduğunda size dönüş yapar; beklemeniz yeterli.',
+            null,
+            null,
+            true,
+          ),
+        );
+      }
+    });
     _api.asistanGeriBildirim(m.kayitNo!, isYaradi);
+    _asagiKaydir();
   }
 
   Future<void> _baglantiyiAc(AsistanBaglantisi b) async {
@@ -132,6 +222,15 @@ class _AsistanSayfasiState extends State<AsistanSayfasi> {
           return;
         }
         await Navigator.pushNamed(context, '/sikayetlerim');
+      case 'handoff':
+        break; // Buton olarak çizilir (_yetkiliyeIlet).
+      case 'messages':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const MesajKutusuSayfasi(personelMi: false),
+          ),
+        );
       case 'login':
         await Navigator.pushNamed(context, '/giris');
       default:
@@ -303,7 +402,21 @@ class _AsistanSayfasiState extends State<AsistanSayfasi> {
                         ),
                       ),
               ),
-            if (m.baglanti != null)
+            if (m.asistan &&
+                !m.kullanildi &&
+                (m.teklif || m.baglanti?.eylem == 'handoff'))
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFFFB23F),
+                    foregroundColor: const Color(0xFF142C4D),
+                  ),
+                  onPressed: _bekliyor ? null : () => _yetkiliyeIlet(m),
+                  child: const Text('Yetkili ile iletişime geç'),
+                ),
+              ),
+            if (m.baglanti != null && m.baglanti!.eylem != 'handoff')
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: FilledButton.tonal(

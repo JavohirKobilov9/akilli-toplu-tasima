@@ -24,6 +24,7 @@ class Complaint extends Model
 
     protected $casts = [
         'is_synthetic' => 'boolean',
+        'is_support_request' => 'boolean',
         'resolved_at' => 'datetime',
     ];
 
@@ -46,7 +47,9 @@ class Complaint extends Model
     // Çözüldü olanlar, kullanıcı onayı beklenirken görünür.
     public function scopePubliclyListed($query)
     {
-        return $query->where('complaints.status', '!=', 'Reddedildi')
+        // Asistan talepleri (özel) topluluk listelerinde görünmez.
+        return $query->where('complaints.is_support_request', false)
+            ->where('complaints.status', '!=', 'Reddedildi')
             ->where(function ($q) {
                 $q->where('complaints.status', '!=', 'Çözüldü')
                     ->orWhere('complaints.resolution_state', 'pending');
@@ -61,7 +64,8 @@ class Complaint extends Model
     // ve onay adımı olmayan eski kayıtlar). Onay bekleyenler hâlâ "Güncel"dedir.
     public function scopeResolvedListed($query)
     {
-        return $query->where('complaints.status', 'Çözüldü')
+        return $query->where('complaints.is_support_request', false)
+            ->where('complaints.status', 'Çözüldü')
             ->where(function ($q) {
                 $q->whereNull('complaints.resolution_state')
                     ->orWhere('complaints.resolution_state', '!=', 'pending');

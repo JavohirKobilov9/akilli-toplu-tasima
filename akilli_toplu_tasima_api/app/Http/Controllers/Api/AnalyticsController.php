@@ -32,7 +32,8 @@ class AnalyticsController extends Controller
             $start = $start->startOfWeek();
         }
 
-        $all = Complaint::with('line:id,code,name')->get([
+        // Asistan talepleri şikayet istatistiğine katılmaz.
+        $all = Complaint::where('is_support_request', false)->with('line:id,code,name')->get([
             'id', 'line_id', 'category', 'status', 'resolution_state', 'resolved_at', 'created_at', 'updated_at',
         ]);
         $solvedAt = fn (Complaint $c) => $c->status === 'Çözüldü' ? ($c->resolved_at ?? $c->updated_at) : null;

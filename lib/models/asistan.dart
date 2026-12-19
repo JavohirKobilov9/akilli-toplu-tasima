@@ -53,6 +53,8 @@ class AsistanCevabi {
   final Map<String, dynamic>? baglam;
   // Geri bildirim (👍/👎) için kayıt numarası; otomatik karşılamada yoktur.
   final int? kayitNo;
+  // Soru cevaplanamadı mı (arka arkaya iki kez olursa yetkiliye iletme önerilir).
+  final bool cevaplanamadi;
 
   const AsistanCevabi({
     required this.cevap,
@@ -60,6 +62,7 @@ class AsistanCevabi {
     this.baglanti,
     this.baglam,
     this.kayitNo,
+    this.cevaplanamadi = false,
   });
 
   factory AsistanCevabi.fromJson(Map<String, dynamic> json) => AsistanCevabi(
@@ -74,5 +77,6 @@ class AsistanCevabi {
         ? json['context'] as Map<String, dynamic>
         : null,
     kayitNo: json['log_id'] is int ? json['log_id'] as int : null,
+    cevaplanamadi: json['fallback'] == true,
   );
 }

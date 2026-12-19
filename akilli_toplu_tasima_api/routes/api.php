@@ -98,6 +98,10 @@ Route::post('/assistant/feedback', [\App\Http\Controllers\Api\AssistantControlle
 
 Route::middleware('auth:sanctum')->group(function () {
 
+    // Asistandan yetkiliye iletme (giriş gerekir; sık tekrar edilmesin diye sınırlı).
+    Route::post('/assistant/handoff', [\App\Http\Controllers\Api\AssistantController::class, 'handoff'])
+        ->middleware('throttle:6,1');
+
     // Şikayet yazarken: benzer açık şikayetler ve kategori önerisi ({complaint} rotalarından önce).
     Route::get('/complaints/similar', [\App\Http\Controllers\Api\ComplaintSupportController::class, 'similar'])
         ->middleware('throttle:60,1');

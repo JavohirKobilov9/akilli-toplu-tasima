@@ -316,4 +316,56 @@ class AssistantTest extends TestCase
         $after = $this->getJson('/api/super-admin/assistant/summary')->json('data');
         $this->assertCount(1, $after['unanswered_questions']);
     }
+
+    public function test_asking_for_a_human_offers_handoff_and_consecutive_misses_are_flagged(): void
+    {
+        $reply = $this->ask('bir yetkili ile görüşmek istiyorum');
+        $this->assertSame('handoff', $reply['link']['action']);
+        $this->assertStringContainsString('müsait olduğunda', $reply['answer']);
+        $this->assertFalse($this->ask('iletişim bilgileri')['fallback']);
+        $this->assertTrue($this->ask('kuyruk numarası nasıl alınır')['fallback']);
+    }
+
+    public function test_handoff_creates_a_private_request_without_polluting_public_lists_or_stats(): void
+    {
+        $this->postJson('/api/assistant/handoff', ['question' => 'Kart bakiyem silindi'])->assertUnauthorized();
+
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $payload = ['question' => 'Kart bakiyem silindi, ne yapmalıyım?', 'line_code' => 'BRT05', 'transcript' => [
+            ['from' => 'user', 'text' => 'Kart bakiyem silindi, ne yapmalıyım?'], ['from' => 'bot', 'text' => 'Bunu tam anlayamadım.'],
+        ]];
+        $first = $this->postJson('/api/assistant/handoff', $payload)->assertCreated()->json('data');
+        $this->assertFalse($first['existing']);
+
+        $c = Complaint::findOrFail($first['complaint_id']);
+        $this->assertTrue($c->is_support_request);
+        $this->assertSame($user->id, (int) $c->user_id);
+        $this->assertSame($this->line->id, (int) $c->line_id);
+        $this->assertSame('Beklemede', $c->status);
+        $this->assertStringContainsString('Asistan: Bunu tam anlayamadım.', $c->description);
+        $this->assertStringStartsWith('Asistan talebi:', $c->title);
+
+        // Aynı kullanıcı için ikinci talep açılmaz, soru mevcut talebe eklenir.
+        $again = $this->postJson('/api/assistant/handoff', ['question' => 'Bir de kartı nereden yükleyeceğim'])->assertOk()->json('data');
+        $this->assertTrue($again['existing']);
+        $this->assertSame($c->id, $again['complaint_id']);
+        $this->assertSame(1, Complaint::where('is_support_request', true)->count());
+        $this->assertStringContainsString('Bir de kartı nereden', $c->fresh()->description);
+
+        // Başka üyeye ve topluluk listesine görünmez; sahibi görebilir.
+        $this->assertSame(0, Complaint::publiclyListed()->count());
+        $this->assertTrue($c->isVisibleTo($user));
+        $this->assertFalse($c->isVisibleTo(User::factory()->create()));
+        // Genel rakamlara katılmaz.
+        $this->assertStringContainsString('0 şikayet alındı', $this->ask('bu ay kaç şikayet çözüldü?')['answer']);
+    }
+
+    public function test_staff_cannot_use_handoff(): void
+    {
+        $mod = User::factory()->create();
+        $mod->forceFill(['role' => 'admin'])->save();
+        Sanctum::actingAs($mod);
+        $this->postJson('/api/assistant/handoff', ['question' => 'Kart ücretini nereden öğrenebilirim'])->assertForbidden();
+    }
 }

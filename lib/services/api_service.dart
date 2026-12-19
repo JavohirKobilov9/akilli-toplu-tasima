@@ -847,6 +847,29 @@ class ApiService {
     }
   }
 
+  /// "Yetkili ile iletişime geç": sohbet özetiyle bir talep açılır (giriş gerekir).
+  /// Dönen: (talep numarası, zaten açık talep var mıydı).
+  Future<(int, bool)> asistanYetkiliyeIlet({
+    required String soru,
+    required List<Map<String, String>> sohbet,
+    String? hatKodu,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/assistant/handoff'),
+      headers: await _mesajHeaders(),
+      body: jsonEncode({
+        'question': soru,
+        'transcript': sohbet,
+        'line_code': ?hatKodu,
+      }),
+    );
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      throw Exception(_mesajHatasi(response, 'Talep iletilemedi.'));
+    }
+    final data = jsonDecode(response.body)['data'] as Map<String, dynamic>;
+    return ((data['complaint_id'] as num).toInt(), data['existing'] == true);
+  }
+
   /// Asistan cevabına 👍 / 👎 (panelde cevaplanamayanlar ve işe yaramayanlar görünür).
   Future<void> asistanGeriBildirim(int kayitNo, bool isYaradi) async {
     try {

@@ -48,6 +48,10 @@ class Assistant
                 ['Şikayet nasıl yapılır?', 'İletişim bilgileri']
             );
         }
+        // İnsanla görüşmek isteyene yetkiliye iletme seçeneği sunulur.
+        if (self::any($t, ['yetkili', 'moderator', 'gorevli', 'temsilci', 'canli destek', 'insanla', 'biriyle gorus', 'biriyle konus', 'operator'])) {
+            return self::handoff();
+        }
         // Belediyenin panelden yazdığı cevaplar (anahtar sözcük geçerse).
         if ($custom = self::customAnswer($t)) {
             return $custom;
@@ -304,6 +308,17 @@ class Assistant
         return $now->copy();
     }
 
+    // "Yetkili ile iletişime geç": sohbet, giriş yapmış kullanıcı için bir talebe dönüşür (bkz. AssistantController::handoff).
+    public static function handoff(): array
+    {
+        return self::answer(
+            "Sizi belediye yetkilisiyle buluşturabilirim. Aşağıdaki butonla talebinizi iletirseniz yetkili müsait olduğunda size dönüş yapar.\n"
+            .'Beklemeniz yeterli: yanıt gelince bildirim alırsınız ve “Mesajlarım” bölümünden okursunuz. Talep için giriş yapmış olmanız gerekir.',
+            ['Şikayet nasıl yapılır?', 'İletişim bilgileri'],
+            self::link('Yetkili ile iletişime geç', '/sikayetler', 'handoff')
+        );
+    }
+
     /** @return string[] Panelden girilen anahtar sözcükler (sadeleştirilmiş, en az 3 harf). */
     public static function keywordList(string $keywords): array
     {
@@ -340,13 +355,13 @@ class Assistant
         $label = $week ? 'Bu hafta' : $now->copy()->locale('tr')->monthName.' ayında';
         $since = $start->copy()->utc();
 
-        $received = Complaint::where('created_at', '>=', $since)->count();
-        $resolved = Complaint::where('status', 'Çözüldü')->whereRaw('COALESCE(resolved_at, updated_at) >= ?', [$since])->count();
-        $open = Complaint::whereIn('status', ['Beklemede', 'İnceleniyor'])->count();
-        $topCategory = Complaint::where('created_at', '>=', $since)->selectRaw('category, count(*) as c')
+        $received = Complaint::where('is_support_request', false)->where('created_at', '>=', $since)->count();
+        $resolved = Complaint::where('is_support_request', false)->where('status', 'Çözüldü')->whereRaw('COALESCE(resolved_at, updated_at) >= ?', [$since])->count();
+        $open = Complaint::where('is_support_request', false)->whereIn('status', ['Beklemede', 'İnceleniyor'])->count();
+        $topCategory = Complaint::where('is_support_request', false)->where('created_at', '>=', $since)->selectRaw('category, count(*) as c')
             ->groupBy('category')->orderByDesc('c')->first();
 
-        $days = Complaint::where('status', 'Çözüldü')->whereNotNull('resolved_at')->where('resolved_at', '>=', now()->subDays(90))
+        $days = Complaint::where('is_support_request', false)->where('status', 'Çözüldü')->whereNotNull('resolved_at')->where('resolved_at', '>=', now()->subDays(90))
             ->get(['created_at', 'resolved_at'])
             ->map(fn ($c) => max(0, $c->created_at->diffInMinutes($c->resolved_at)) / 1440);
         $fmt = fn (float $n) => number_format($n, 1, ',', '.');
