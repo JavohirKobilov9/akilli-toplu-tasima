@@ -17,6 +17,7 @@ export type MemberComplaint = {
   user_id: number | null;
   title: string;
   category: string;
+  vehicle_plate?: string | null;
   description: string;
   status: string;
   created_at: string;

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../lib/api";
-import { Analytics, AnalyticsDays, getAnalytics, GroupStat } from "../../lib/analyticsApi";
+import { Analytics, AnalyticsDays, getAnalytics, GroupStat, VehicleStat } from "../../lib/analyticsApi";
 import styles from "./admin-panel.module.css";
 
 const RANGES: [AnalyticsDays, string][] = [[7, "Son 7 gün"], [30, "Son 30 gün"], [90, "Son 3 ay"], [365, "Son 1 yıl"]];
@@ -95,6 +95,27 @@ export function TrendChart({ data }: { data: Analytics }) {
 }
 
 // Hat / kategori bazında çözüm süresi: en yavaş en üstte.
+// Dönemde en çok şikayet alan araçlar: aynı plakaya tekrar eden şikayetler öne çıkar.
+export function VehicleTable({ rows }: { rows: VehicleStat[] }) {
+  return (
+    <div className={styles.card}>
+      <h2>En çok şikayet alan araçlar</h2>
+      {rows.length === 0 ? <p className={styles.muted}>Bu dönemde plaka yazılmış şikayet yok.</p> : (
+        <div className={styles.tableWrap}>
+          <table>
+            <thead><tr><th>Plaka</th><th>Hat</th><th>Şikayet</th><th>Şu an açık</th></tr></thead>
+            <tbody>
+              {rows.map((v) => (
+                <tr key={v.plate}><td><b>{v.plate}</b></td><td>{v.lines.join(", ") || "-"}</td><td>{v.complaints}</td><td>{v.open}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ResolutionTable({ title, label, rows }: { title: string; label: string; rows: GroupStat[] }) {
   const max = Math.max(1, ...rows.map((r) => r.average_days ?? 0));
   return (
@@ -155,6 +176,10 @@ function reportRows(a: Analytics): string[][] {
     ...a.trend.map((t) => [t.date, String(t.created), String(t.resolved)]),
     ...group("Hatlara göre çözüm süresi", a.resolution_by_line),
     ...group("Kategorilere göre çözüm süresi", a.resolution_by_category),
+    [],
+    ["En çok şikayet alan araçlar"],
+    ["Plaka", "Hat", "Şikayet", "Şu an açık"],
+    ...a.complaints_by_vehicle.map((v) => [v.plate, v.lines.join(", "), String(v.complaints), String(v.open)]),
   ];
 }
 
@@ -198,6 +223,8 @@ function printReport(a: Analytics) {
     </div>
     <h2>Hatlara göre çözüm süresi (en yavaş üstte)</h2>${group(a.resolution_by_line)}
     <h2>Kategorilere göre çözüm süresi</h2>${group(a.resolution_by_category)}
+    <h2>En çok şikayet alan araçlar</h2>${table(["Plaka", "Hat", "Şikayet", "Şu an açık"],
+      a.complaints_by_vehicle.map((v) => [v.plate, v.lines.join(", "), String(v.complaints), String(v.open)]))}
     <h2>${weekly ? "Haftalık" : "Günlük"} trend</h2>${table([weekly ? "Hafta başı" : "Gün", "Gelen", "Çözülen"],
       a.trend.map((t) => [dayLabel(t.date, weekly), String(t.created), String(t.resolved)]))}
   </body></html>`;
@@ -258,6 +285,7 @@ export default function AnalyticsPanel({ token }: { token: string }) {
           <ResolutionTable title="Hatlara göre çözüm süresi" label="Hat" rows={data.resolution_by_line} />
           <ResolutionTable title="Kategorilere göre çözüm süresi" label="Kategori" rows={data.resolution_by_category} />
         </div>
+        <VehicleTable rows={data.complaints_by_vehicle} />
         <p className={styles.muted}>
           Çözüm süresi, şikayetin yazılmasından personelin &quot;Çözüldü&quot; yapmasına kadar geçen süredir. Ortanca: {num(s.median_resolution_days, " gün")}.
           En yavaş çözülen hat ve kategori listenin en üstündedir.

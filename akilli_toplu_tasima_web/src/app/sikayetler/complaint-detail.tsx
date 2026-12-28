@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchMediaUrl } from "../../lib/api";
 import { answerResolution, deleteComplaint, errorText, getComplaint, isClosed, MemberComplaint } from "../../lib/memberApi";
 import SupportButton from "./support-button";
+import { formatPlate } from "../../lib/plate";
 import RatingCard from "./rating-card";
 import Messages from "../yonetim/messages";
 import Timeline from "../yonetim/timeline";
@@ -84,7 +85,7 @@ export default function ComplaintDetail({ token, userId, id, onBack, onDeleted, 
           <span className={styles.score}>★ {complaint.rating_score}/5 · şikayet sahibinin çözüm puanı</span>
         )}
         <p>{complaint.description}</p>
-        <p className={panel.muted}>Hat: {lineLabel(complaint)} · Durak: {complaint.stop?.name ?? "Durak bilgisi yok"}</p>
+        <p className={panel.muted}>Hat: {lineLabel(complaint)} · Durak: {complaint.stop?.name ?? "Durak bilgisi yok"}{complaint.vehicle_plate ? ` · Plaka: ${formatPlate(complaint.vehicle_plate)}` : ""}</p>
         {!own && complaint.status !== "Reddedildi" && !isClosed(complaint) ? (
           <SupportButton token={token} complaintId={id}
             initial={{ support_count: complaint.support_count ?? 0, supported_by_me: complaint.supported_by_me ?? false }} />

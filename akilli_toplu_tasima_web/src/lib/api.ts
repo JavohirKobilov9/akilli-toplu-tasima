@@ -10,6 +10,7 @@ export type Complaint = {
   id: number;
   title: string;
   category: string;
+  vehicle_plate?: string | null;
   description: string;
   media_path: string | null;
   media_type: string | null;

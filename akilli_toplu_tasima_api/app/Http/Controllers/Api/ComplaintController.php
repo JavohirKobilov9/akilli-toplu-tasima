@@ -216,6 +216,8 @@ public function index(Request $request)
             'description' => 'required|string|min:10',
             'line_id' => 'required|integer|exists:lines,id',
             'stop_id' => 'nullable|integer|exists:stops,id',
+            // İsteğe bağlı otobüs plakası; "74 abc 123" gibi yazımlar tek biçime çevrilir.
+            'vehicle_plate' => 'nullable|string|max:20',
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'media' => 'nullable|file|mimes:jpg,jpeg,png,webp,heic,heif,mp4,mov,3gp|max:51200',
@@ -223,6 +225,16 @@ public function index(Request $request)
 
         $title = $this->formatTitle($validated['title']);
         $description = trim($validated['description']);
+
+        $plate = null;
+        if (filled($validated['vehicle_plate'] ?? null)) {
+            $plate = \App\Support\VehiclePlate::normalize($validated['vehicle_plate']);
+            if ($plate === null) {
+                throw ValidationException::withMessages([
+                    'vehicle_plate' => ['Geçerli bir plaka yazın (örnek: 74 ABC 123).'],
+                ]);
+            }
+        }
 
         if (
             $this->containsForbiddenLanguage($title) ||
@@ -272,6 +284,7 @@ public function index(Request $request)
                 'description' => $description,
                 'line_id' => $validated['line_id'],
                 'stop_id' => $validated['stop_id'] ?? null,
+                'vehicle_plate' => $plate,
                 'latitude' => $validated['latitude'] ?? null,
                 'longitude' => $validated['longitude'] ?? null,
                 'status' => 'Beklemede',

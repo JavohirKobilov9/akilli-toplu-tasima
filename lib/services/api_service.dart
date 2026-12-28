@@ -32,6 +32,23 @@ class OturumGerekli implements Exception {
 }
 
 /// Personel analizi (GET /admin/analytics).
+/// Dönemde şikayet alan bir araç (plaka yazılmış şikayetlerden).
+class AnalizArac {
+  final String plaka;
+  final int sikayet;
+  final int acik;
+  final List<String> hatlar;
+
+  const AnalizArac(this.plaka, this.sikayet, this.acik, this.hatlar);
+
+  factory AnalizArac.fromJson(Map<String, dynamic> j) => AnalizArac(
+    '${j['plate']}',
+    int.tryParse('${j['complaints']}') ?? 0,
+    int.tryParse('${j['open']}') ?? 0,
+    [for (final h in (j['lines'] as List? ?? const [])) '$h'],
+  );
+}
+
 class AnalizGrubu {
   final String anahtar;
   final String? ad;
@@ -76,6 +93,7 @@ class Analiz {
   final List<AnalizTrend> trend;
   final List<AnalizGrubu> hatlar;
   final List<AnalizGrubu> kategoriler;
+  final List<AnalizArac> araclar;
 
   const Analiz({
     required this.gun,
@@ -89,6 +107,7 @@ class Analiz {
     required this.trend,
     required this.hatlar,
     required this.kategoriler,
+    this.araclar = const [],
   });
 
   factory Analiz.fromJson(Map<String, dynamic> j) {
@@ -116,6 +135,10 @@ class Analiz {
       ],
       hatlar: grup('resolution_by_line'),
       kategoriler: grup('resolution_by_category'),
+      araclar: [
+        for (final a in (j['complaints_by_vehicle'] as List? ?? const []))
+          AnalizArac.fromJson(a as Map<String, dynamic>),
+      ],
     );
   }
 }
@@ -1035,6 +1058,7 @@ class ApiService {
     required String aciklama,
     required int lineId,
     int? stopId,
+    String? aracPlakasi,
     double? latitude,
     double? longitude,
     String? mediaPath,
@@ -1065,6 +1089,9 @@ class ApiService {
 
     if (stopId != null) {
       request.fields['stop_id'] = stopId.toString();
+    }
+    if (aracPlakasi != null && aracPlakasi.isNotEmpty) {
+      request.fields['vehicle_plate'] = aracPlakasi;
     }
     if (latitude != null) {
       request.fields['latitude'] = latitude.toString();

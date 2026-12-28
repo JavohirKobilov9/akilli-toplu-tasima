@@ -33,6 +33,9 @@ class Sikayet {
 
   final double? latitude;
   final double? longitude;
+
+  /// Şikayet edilen otobüsün plakası ("74ABC123"); yazılmadıysa null.
+  final String? aracPlakasi;
   final String? mediaPath;
   final String? mediaType;
   // Yalnızca "Çözülenler" sekmesinde gelir.
@@ -118,6 +121,7 @@ class Sikayet {
     this.cozumPuani,
     this.destekledimMi = false,
     this.oncelikNedenleri = const [],
+    this.aracPlakasi,
   });
 
   factory Sikayet.fromJson(Map<String, dynamic> json) {
@@ -171,6 +175,7 @@ class Sikayet {
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
       kullaniciAdi: json['user_display_name']?.toString() ?? 'Kullanıcı',
+      aracPlakasi: nullableText(json['vehicle_plate']),
       cozumNotu: nullableText(json['resolution_note']),
       cozumDurumu: nullableText(json['resolution_state']),
       resmiYanit: nullableText(json['moderator_reply']),
@@ -215,6 +220,7 @@ class Sikayet {
       'status': durum,
       'created_at': tarih.toIso8601String(),
       'user_display_name': kullaniciAdi,
+      'vehicle_plate': aracPlakasi,
       'is_synthetic': sentetikMi,
       'latitude': latitude,
       'longitude': longitude,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/plaka.dart';
 import '../models/sikayet.dart';
 
 /// Şikayet listelerinde başlık, açıklama, hat, durak ve kategoriye göre arama kutusu.
@@ -34,7 +35,7 @@ bool sikayetAramaEslesir(Sikayet s, String arama) {
       .where((k) => k.isNotEmpty);
   if (kelimeler.isEmpty) return true;
   final metin = _sadelestir(
-    '${s.baslik} ${s.aciklama} ${s.hat} ${s.durak} ${s.kategori} ${s.kullaniciAdi}',
+    '${s.baslik} ${s.aciklama} ${s.hat} ${s.durak} ${s.kategori} ${s.kullaniciAdi} ${plakaBicimle(s.aracPlakasi)}',
   );
   return kelimeler.every(metin.contains);
 }

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../models/plaka.dart';
 import '../models/sikayet.dart';
 import '../services/api_service.dart';
 import '../services/push_notification_service.dart';
@@ -915,6 +916,11 @@ class _AdminSikayetDetaySayfasiState extends State<_AdminSikayetDetaySayfasi> {
                       _bilgiSatiri('Kategori', sikayet.kategori),
                       _bilgiSatiri('Hat', sikayet.hat),
                       _bilgiSatiri('Durak', sikayet.durak),
+                      if (sikayet.aracPlakasi != null)
+                        _bilgiSatiri(
+                          'Araç plakası',
+                          plakaBicimle(sikayet.aracPlakasi),
+                        ),
 
                       _bilgiSatiri('Şikayet Sahibi', sikayet.kullaniciAdi),
                       _bilgiSatiri(

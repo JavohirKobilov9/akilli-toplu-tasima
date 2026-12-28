@@ -56,6 +56,7 @@ class _TaslakBannerState extends State<TaslakBanner> {
           aciklama: draft.aciklama,
           lineId: draft.lineId,
           stopId: draft.stopId,
+          aracPlakasi: draft.aracPlakasi,
           latitude: draft.latitude,
           longitude: draft.longitude,
           mediaPath: mediaExists ? media : null,

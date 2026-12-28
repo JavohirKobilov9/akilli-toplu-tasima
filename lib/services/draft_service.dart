@@ -10,6 +10,7 @@ class ComplaintDraft {
   final String aciklama;
   final int lineId;
   final int? stopId;
+  final String? aracPlakasi;
   final double? latitude;
   final double? longitude;
   final String? mediaPath;
@@ -22,6 +23,7 @@ class ComplaintDraft {
     required this.aciklama,
     required this.lineId,
     this.stopId,
+    this.aracPlakasi,
     this.latitude,
     this.longitude,
     this.mediaPath,
@@ -35,6 +37,7 @@ class ComplaintDraft {
         'aciklama': aciklama,
         'lineId': lineId,
         'stopId': stopId,
+        'aracPlakasi': aracPlakasi,
         'latitude': latitude,
         'longitude': longitude,
         'mediaPath': mediaPath,
@@ -49,6 +52,7 @@ class ComplaintDraft {
       aciklama: json['aciklama']?.toString() ?? '',
       lineId: int.tryParse(json['lineId'].toString()) ?? 0,
       stopId: int.tryParse(json['stopId']?.toString() ?? ''),
+      aracPlakasi: json['aracPlakasi']?.toString(),
       latitude: double.tryParse(json['latitude']?.toString() ?? ''),
       longitude: double.tryParse(json['longitude']?.toString() ?? ''),
       mediaPath: json['mediaPath']?.toString(),

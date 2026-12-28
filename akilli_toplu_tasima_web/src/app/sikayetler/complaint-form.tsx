@@ -5,6 +5,7 @@ import { AdminLine, getPublicLines } from "../../lib/api";
 import { CATEGORIES, createComplaint, errorText, getLineStops, Stop, suggestCategory } from "../../lib/memberApi";
 import SimilarComplaints from "./similar-complaints";
 import { prepareMedia } from "./media";
+import { normalizePlate } from "../../lib/plate";
 import panel from "../yonetim/admin-panel.module.css";
 import styles from "./member.module.css";
 
@@ -36,6 +37,7 @@ export default function ComplaintForm({ token, draft, onCreated, onError }: {
   const [category, setCategory] = useState(draft?.category ?? "");
   const [lineId, setLineId] = useState("");
   const [stopId, setStopId] = useState("");
+  const [plate, setPlate] = useState("");
   const [description, setDescription] = useState(draft?.description ?? "");
   const [media, setMedia] = useState<File | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
@@ -128,6 +130,7 @@ export default function ComplaintForm({ token, draft, onCreated, onError }: {
     if (!category) found.category = "Kategori seçin.";
     if (!lineId) found.line = "Hat seçin.";
     if (description.trim().length < 10) found.description = "Açıklama en az 10 karakter olmalıdır.";
+    if (plate.trim() && !normalizePlate(plate)) found.plate = "Geçerli bir plaka yazın (örnek: 74 ABC 123).";
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     if (locating) return setError("Konumunuz henüz alınıyor. Lütfen birkaç saniye bekleyin.");
@@ -140,6 +143,7 @@ export default function ComplaintForm({ token, draft, onCreated, onError }: {
     form.append("description", description.trim());
     form.append("line_id", lineId);
     if (stopId) form.append("stop_id", stopId);
+    if (plate.trim()) form.append("vehicle_plate", normalizePlate(plate) ?? plate.trim());
     form.append("latitude", String(position.latitude));
     form.append("longitude", String(position.longitude));
     if (media) form.append("media", media);
@@ -193,6 +197,12 @@ export default function ComplaintForm({ token, draft, onCreated, onError }: {
             </select>
           </label>
         ) : <p className={panel.muted}>Bu güzergah için durak verisi bulunmuyor. Cihaz konumu kullanılacaktır.</p>)}
+
+      <label>Araç plakası (isteğe bağlı)
+        <input value={plate} onChange={(e) => setPlate(e.target.value)} maxLength={20} placeholder="Örnek: 74 ABC 123"
+          autoCapitalize="characters" autoComplete="off" />
+        {fieldError("plate")}
+      </label>
 
       <SimilarComplaints token={token} lineId={lineId} category={category} stopId={stopId} position={position} />
 

@@ -116,6 +116,7 @@ class _AnalizBolumuState extends State<AnalizBolumu> {
                 _trend(a),
                 _grupKarti('Hatlara göre çözüm süresi', a.hatlar),
                 _grupKarti('Kategorilere göre çözüm süresi', a.kategoriler),
+                _aracKarti(a.araclar),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                   child: Text(
@@ -278,6 +279,41 @@ class _AnalizBolumuState extends State<AnalizBolumu> {
       ),
     ),
   );
+
+  /// Dönemde en çok şikayet alan araçlar: aynı plakaya tekrar eden şikayetler öne çıkar.
+  Widget _aracKarti(List<AnalizArac> araclar) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'En çok şikayet alan araçlar',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            if (araclar.isEmpty)
+              const Text('Bu dönemde plaka yazılmış şikayet yok.'),
+            for (final v in araclar)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.directions_bus_outlined),
+                title: Text(
+                  v.plaka,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(
+                  v.hatlar.isEmpty ? 'Hat bilgisi yok' : 'Hat: ${v.hatlar.join(', ')}',
+                ),
+                trailing: Text('${v.sikayet} şikayet · ${v.acik} açık'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _grupKarti(String baslik, List<AnalizGrubu> satirlar) {
     final enUzun = satirlar.fold<double>(

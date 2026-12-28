@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../models/asistan.dart';
 import '../models/line.dart';
 import '../models/stop.dart';
+import '../models/plaka.dart';
 import '../services/api_service.dart';
 import '../services/draft_service.dart';
 import '../widgets/destek.dart';
@@ -34,6 +35,7 @@ class _SikayetOlusturSayfasiState
   final TextEditingController _baslikController =
       TextEditingController();
 
+  final TextEditingController _plakaController = TextEditingController();
   final TextEditingController _aciklamaController =
       TextEditingController();
 
@@ -125,6 +127,7 @@ class _SikayetOlusturSayfasiState
     _oneriZamanlayici?.cancel();
     _baslikController.dispose();
     _aciklamaController.dispose();
+    _plakaController.dispose();
     super.dispose();
   }
 
@@ -504,6 +507,7 @@ void _medyayiKaldir() {
             _aciklamaController.text.trim(),
         lineId: _secilenHat!.id,
         stopId: _secilenDurak?.id,
+        aracPlakasi: plakaNormallestir(_plakaController.text),
         latitude: _latitude,
         longitude: _longitude,
         mediaPath: _secilenMedya?.path,
@@ -535,6 +539,7 @@ void _medyayiKaldir() {
             aciklama: _aciklamaController.text.trim(),
             lineId: _secilenHat!.id,
             stopId: _secilenDurak?.id,
+            aracPlakasi: plakaNormallestir(_plakaController.text),
             latitude: _latitude,
             longitude: _longitude,
             mediaPath: _secilenMedya?.path,
@@ -804,6 +809,27 @@ void _medyayiKaldir() {
                       ),
                     ),
                 ],
+
+                const SizedBox(height: 16),
+
+                TextFormField(
+                  controller: _plakaController,
+                  textCapitalization: TextCapitalization.characters,
+                  maxLength: 20,
+                  decoration: const InputDecoration(
+                    labelText: 'Araç plakası (isteğe bağlı)',
+                    hintText: 'Örnek: 74 ABC 123',
+                    prefixIcon: Icon(Icons.pin_outlined),
+                    counterText: '',
+                  ),
+                  validator: (value) {
+                    final metin = value?.trim() ?? '';
+                    if (metin.isNotEmpty && plakaNormallestir(metin) == null) {
+                      return 'Geçerli bir plaka yazın (örnek: 74 ABC 123).';
+                    }
+                    return null;
+                  },
+                ),
 
                 const SizedBox(height: 16),
 

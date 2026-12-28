@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/complaint_comment.dart';
+import '../models/plaka.dart';
 import '../models/sikayet.dart';
 import '../services/api_service.dart';
 import '../widgets/destek.dart';
@@ -451,6 +452,16 @@ class _SikayetDetaySayfasiState extends State<SikayetDetaySayfasi> {
                               size: 18,
                             ),
                             label: Text(sikayet.durak),
+                          ),
+                        if (sikayet.aracPlakasi != null)
+                          Chip(
+                            avatar: const Icon(
+                              Icons.pin_outlined,
+                              size: 18,
+                            ),
+                            label: Text(
+                              'Plaka ${plakaBicimle(sikayet.aracPlakasi)}',
+                            ),
                           ),
                       ],
                     ),

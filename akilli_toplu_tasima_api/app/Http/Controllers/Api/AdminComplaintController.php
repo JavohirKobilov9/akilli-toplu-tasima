@@ -50,6 +50,7 @@ class AdminComplaintController extends Controller
                 'id' => $complaint->id,
                 'title' => $complaint->title,
                 'category' => $complaint->category,
+                'vehicle_plate' => $complaint->vehicle_plate,
                 'description' => $complaint->description,
                 'media_path' => $complaint->media_path,
                 'media_type' => $complaint->media_type,

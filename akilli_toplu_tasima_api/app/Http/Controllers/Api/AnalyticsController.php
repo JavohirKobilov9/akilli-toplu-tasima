@@ -34,7 +34,7 @@ class AnalyticsController extends Controller
 
         // Asistan talepleri şikayet istatistiğine katılmaz.
         $all = Complaint::where('is_support_request', false)->with('line:id,code,name')->get([
-            'id', 'line_id', 'category', 'status', 'resolution_state', 'resolved_at', 'created_at', 'updated_at',
+            'id', 'line_id', 'vehicle_plate', 'category', 'status', 'resolution_state', 'resolved_at', 'created_at', 'updated_at',
         ]);
         $solvedAt = fn (Complaint $c) => $c->status === 'Çözüldü' ? ($c->resolved_at ?? $c->updated_at) : null;
 
@@ -89,6 +89,8 @@ class AnalyticsController extends Controller
                     fn (Complaint $c) => $c->line?->code ?? 'Hat yok',
                     fn (Complaint $c) => $c->line?->name,
                 ),
+                // Dönemde en çok şikayet alan araçlar (plaka yazılmış şikayetler).
+                'complaints_by_vehicle' => $this->vehicleStats($created),
                 'resolution_by_category' => $this->groupStats(
                     $resolved, $open, $hours,
                     fn (Complaint $c) => $c->category ?: 'Diğer',
@@ -96,6 +98,23 @@ class AnalyticsController extends Controller
                 ),
             ],
         ]);
+    }
+
+    // Plaka başına dönemdeki şikayet sayısı ve şu an açık olanlar; en çok şikayet alan üstte, ilk 10.
+    private function vehicleStats(Collection $created): array
+    {
+        return $created->filter(fn (Complaint $c) => $c->vehicle_plate !== null)
+            ->groupBy('vehicle_plate')
+            ->map(fn (Collection $items, string $plate) => [
+                'plate' => \App\Support\VehiclePlate::format($plate),
+                'complaints' => $items->count(),
+                'open' => $items->whereIn('status', ['Beklemede', 'İnceleniyor'])->count(),
+                'lines' => $items->map(fn (Complaint $c) => $c->line?->code)->filter()->unique()->values()->all(),
+            ])
+            ->sortBy([fn ($a, $b) => $b['complaints'] <=> $a['complaints'], fn ($a, $b) => $a['plate'] <=> $b['plate']])
+            ->take(10)
+            ->values()
+            ->all();
     }
 
     private function avgDays(Collection $items, callable $hours): ?float

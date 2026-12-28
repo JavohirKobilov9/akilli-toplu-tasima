@@ -13,6 +13,7 @@ class Complaint extends Model
         'description',
         'line_id',
         'stop_id',
+        'vehicle_plate',
         'latitude',
         'longitude',
         'line',

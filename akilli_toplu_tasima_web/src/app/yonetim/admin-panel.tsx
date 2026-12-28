@@ -18,6 +18,7 @@ import Conversations from "./conversations";
 import PerformancePanel from "./performance";
 import AssistantManager from "./assistant-manager";
 import SupportRequests from "./support-requests";
+import { formatPlate } from "../../lib/plate";
 import AnalyticsPanel from "./analytics";
 import Timeline from "./timeline";
 import ReplyBox from "./reply-box";
@@ -207,6 +208,8 @@ function Dashboard({ token, user, onSignOut, onNameChange }: {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    // Plaka araması: "74 abc 123" yazımı saklanan "74ABC123" ile eşleşir.
+    const plateQuery = q.replace(/[\s.\-_]+/g, "");
     return items.filter((c) =>
       (!statusF || c.status === statusF) &&
       (!mineOnly || c.responsible_id == null || c.responsible_id === user.id) &&
@@ -214,7 +217,7 @@ function Dashboard({ token, user, onSignOut, onNameChange }: {
       (!categoryF || c.category === categoryF) &&
       withinPeriod(c.created_at, periodF) &&
       (!urgentOnly || (c.urgent_reasons?.length ?? 0) > 0) &&
-      (!q || `${c.title} ${c.description} ${c.user_name}`.toLowerCase().includes(q)));
+      (!q || `${c.title} ${c.description} ${c.user_name}`.toLowerCase().includes(q) || (plateQuery.length >= 2 && (c.vehicle_plate ?? "").toLowerCase().includes(plateQuery))));
   }, [items, statusF, lineF, categoryF, periodF, urgentOnly, query, mineOnly, user.id]);
 
   const mapItems = useMemo(() => items.filter((c) => withinPeriod(c.created_at, mapPeriod)), [items, mapPeriod]);
@@ -458,6 +461,7 @@ function Detail({ c, token, isManager, onChanged }: {
           <dt>İlgilenen</dt><dd>{c.moderator_name ?? "Henüz kimse işlem yapmadı"}</dd>
           <dt>Son güncelleme</dt><dd>{formatDate(c.updated_at)}</dd>
           {c.stop && (<><dt>Durak</dt><dd>{c.stop.name}</dd></>)}
+          {c.vehicle_plate && (<><dt>Araç plakası</dt><dd>{formatPlate(c.vehicle_plate)}</dd></>)}
           {c.resolution_note && (<><dt>Çözüm notu</dt><dd>{c.resolution_note}</dd></>)}
           {c.status === "Çözüldü" && c.resolution_state && (
             <><dt>Kullanıcı onayı</dt><dd>{{ pending: "Bekleniyor", confirmed: "Onayladı", auto_closed: "7 gün yanıt gelmedi, kapandı" }[c.resolution_state] ?? "-"}</dd></>
