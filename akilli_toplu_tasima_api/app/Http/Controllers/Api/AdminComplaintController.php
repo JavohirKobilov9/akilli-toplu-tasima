@@ -20,7 +20,10 @@ class AdminComplaintController extends Controller
             ], 403);
         }
 
-        $complaints = Complaint::with([
+        // Asistandan gelen talepler ayrı bölümde yönetilir: ?support=1 yalnızca onları, varsayılan onlar olmadan listeler.
+        $support = $request->boolean('support');
+
+        $complaints = Complaint::where('complaints.is_support_request', $support)->with([
             'line:id,code,name,responsible_user_id',
             'line.responsible:id,name',
             'moderator:id,name',
@@ -102,6 +105,7 @@ class AdminComplaintController extends Controller
                 'responsible_name' => $complaint->getRelationValue('line')?->responsible?->name,
                 // Mesajlaşma yalnızca hesaplı şikayet sahibiyle yapılabilir.
                 'can_message' => $complaint->user_id !== null,
+                'is_support_request' => (bool) $complaint->is_support_request,
                 // "Ben de yaşıyorum" desteği ve öncelik (güvenlik kelimeleri / çok destek).
                 'support_count' => (int) $complaint->supporters_count,
                 'urgent_reasons' => in_array($complaint->status, ['Beklemede', 'İnceleniyor'], true)

@@ -785,6 +785,32 @@ class ApiService {
     );
   }
 
+  /// Personel: asistandan "yetkili ile iletişime geç" ile gelen talepler.
+  Future<List<Sikayet>> getAsistanTalepleri() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/admin/complaints?support=1'),
+      headers: await _mesajHeaders(),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(_mesajHatasi(response, 'Talepler alınamadı.'));
+    }
+    return (jsonDecode(response.body)['data'] as List)
+        .map((e) => Sikayet.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Talebi "Çözüldü" yapar; not kullanıcıya gösterilir.
+  Future<void> asistanTalebiniKapat(int id, String not) async {
+    final response = await http.patch(
+      Uri.parse('$baseUrl/complaints/$id/status'),
+      headers: await _mesajHeaders(),
+      body: jsonEncode({'status': 'Çözüldü', 'resolution_note': not}),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(_mesajHatasi(response, 'Talep kapatılamadı.'));
+    }
+  }
+
   // ---- Asistan yönetimi (yalnızca başyönetici) ----
 
   Future<AsistanOzeti> asistanOzeti() async {

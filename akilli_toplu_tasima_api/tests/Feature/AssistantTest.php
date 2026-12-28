@@ -368,4 +368,31 @@ class AssistantTest extends TestCase
         Sanctum::actingAs($mod);
         $this->postJson('/api/assistant/handoff', ['question' => 'Kart ücretini nereden öğrenebilirim'])->assertForbidden();
     }
+
+    public function test_support_requests_have_their_own_staff_list_and_stay_out_of_the_complaint_list(): void
+    {
+        $user = User::factory()->create();
+        $mk = function (bool $support, string $title) use ($user) {
+            $c = new Complaint();
+            $c->forceFill(['user_id' => $user->id, 'title' => $title, 'category' => 'Diğer', 'description' => 'Metin metin metin metin.',
+                'status' => 'Beklemede', 'line_id' => $this->line->id, 'is_support_request' => $support])->save();
+        };
+        $mk(false, 'Gerçek şikayet başlığı');
+        $mk(true, 'Asistan talebi: Kart bakiyem silindi');
+
+        $mod = User::factory()->create();
+        $mod->forceFill(['role' => 'admin'])->save();
+        Sanctum::actingAs($mod);
+
+        $complaints = $this->getJson('/api/admin/complaints')->assertOk()->json('data');
+        $this->assertSame(['Gerçek şikayet başlığı'], array_column($complaints, 'title'));
+
+        $support = $this->getJson('/api/admin/complaints?support=1')->assertOk()->json('data');
+        $this->assertSame(['Asistan talebi: Kart bakiyem silindi'], array_column($support, 'title'));
+        $this->assertTrue($support[0]['is_support_request']);
+        $this->assertSame($user->name, $support[0]['user_name']);
+
+        Sanctum::actingAs($user);
+        $this->getJson('/api/admin/complaints?support=1')->assertForbidden();
+    }
 }

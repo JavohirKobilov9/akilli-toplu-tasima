@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AdminLine, ApiError, Complaint, STATUSES, Status, StaffMember, User, getStaff,
-  fetchMediaUrl, getAdminComplaints, getAdminLines, getUnreadCounts, login, logout, updateStatus,
+  fetchMediaUrl, getAdminComplaints, getAdminLines, getAdminSupportRequests, getUnreadCounts, login, logout, updateStatus,
 } from "../../lib/api";
 import ComplaintMap from "../components/complaint-map";
 import PeriodSelect from "../components/period-select";
@@ -17,6 +17,7 @@ import StaffManager from "./staff-manager";
 import Conversations from "./conversations";
 import PerformancePanel from "./performance";
 import AssistantManager from "./assistant-manager";
+import SupportRequests from "./support-requests";
 import AnalyticsPanel from "./analytics";
 import Timeline from "./timeline";
 import ReplyBox from "./reply-box";
@@ -158,9 +159,11 @@ function Dashboard({ token, user, onSignOut, onNameChange }: {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<number | null>(null);
-  const [tab, setTab] = useState<"complaints" | "analytics" | "map" | "lines" | "messages" | "performance" | "assistant" | "staff" | "account">("complaints");
+  const [tab, setTab] = useState<"complaints" | "analytics" | "map" | "lines" | "messages" | "performance" | "assistant" | "requests" | "staff" | "account">("complaints");
   const [adminLines, setAdminLines] = useState<AdminLine[]>([]);
   const [unreadTotal, setUnreadTotal] = useState(0);
+  // Cevap bekleyen asistan talepleri (sekmedeki rozet).
+  const [openRequests, setOpenRequests] = useState(0);
   const [staff, setStaff] = useState<StaffMember[]>([]);
   // Moderatör varsayılan olarak yalnızca kendi hatlarını (ve sorumlusuz hatları) görür; başyönetici hepsini.
   const [mineOnly, setMineOnly] = useState(user.role !== "super_admin");
@@ -168,9 +171,15 @@ function Dashboard({ token, user, onSignOut, onNameChange }: {
   // Okunmamış mesaj sayısı (sekmedeki rozet) birkaç on saniyede bir güncellenir.
   useEffect(() => {
     let cancelled = false;
-    const poll = () => getUnreadCounts(token)
-      .then((m) => { if (!cancelled) setUnreadTotal(Object.values(m).reduce((a, b) => a + b, 0)); })
-      .catch(() => undefined);
+    const poll = () => {
+      getUnreadCounts(token)
+        .then((m) => { if (!cancelled) setUnreadTotal(Object.values(m).reduce((a, b) => a + b, 0)); })
+        .catch(() => undefined);
+      // Bekleyen asistan talebi sayısı (sekme rozeti).
+      getAdminSupportRequests(token)
+        .then((r) => { if (!cancelled) setOpenRequests(r.filter((c) => c.status === "Beklemede" || c.status === "İnceleniyor").length); })
+        .catch(() => undefined);
+    };
     void poll();
     const t = setInterval(() => { if (document.visibilityState === "visible") void poll(); }, 15000);
     return () => { cancelled = true; clearInterval(t); };
@@ -280,9 +289,9 @@ function Dashboard({ token, user, onSignOut, onNameChange }: {
       {error && <div className={styles.error} role="alert">{error}</div>}
 
       <div className={styles.tabs} role="tablist" aria-label="Bölümler">
-        {([["complaints", "Şikayetler"], ["analytics", "Analiz"], ["messages", "Mesajlar"], ["performance", "Puan ve Rozetler"], ["map", "Harita"], ["lines", "Hatlar"], ["assistant", "Asistan"], ["staff", "Moderatör Yönetimi"], ["account", "Hesabım"]] as const).filter(([id]) => (id !== "staff" && id !== "assistant") || user.role === "super_admin").map(([id, label]) => (
+        {([["complaints", "Şikayetler"], ["analytics", "Analiz"], ["messages", "Mesajlar"], ["requests", "Asistan Talepleri"], ["performance", "Puan ve Rozetler"], ["map", "Harita"], ["lines", "Hatlar"], ["assistant", "Asistan"], ["staff", "Moderatör Yönetimi"], ["account", "Hesabım"]] as const).filter(([id]) => (id !== "staff" && id !== "assistant") || user.role === "super_admin").map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={`${styles.tab} ${tab === id ? styles.tabActive : ""}`} onClick={() => setTab(id)}>
-            {label}{id === "messages" && unreadTotal > 0 && <span className={styles.tabBadge}>{unreadTotal}</span>}
+            {label}{id === "messages" && unreadTotal > 0 && <span className={styles.tabBadge}>{unreadTotal}</span>}{id === "requests" && openRequests > 0 && <span className={styles.tabBadge}>{openRequests}</span>}
           </button>
         ))}
       </div>
@@ -293,6 +302,7 @@ function Dashboard({ token, user, onSignOut, onNameChange }: {
           candidates={items.filter((c) => c.can_message &&
             (user.role === "super_admin" || c.responsible_id == null || c.responsible_id === user.id))} />
       )}
+      {tab === "requests" && <SupportRequests token={token} onOpenCount={setOpenRequests} />}
       {tab === "analytics" && <AnalyticsPanel token={token} />}
       {tab === "performance" && <PerformancePanel token={token} manager={user.role === "super_admin"} />}
       {tab === "assistant" && user.role === "super_admin" && <AssistantManager token={token} />}

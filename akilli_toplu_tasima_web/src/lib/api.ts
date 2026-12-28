@@ -37,6 +37,8 @@ export type Complaint = {
   support_count?: number;
   rating_score?: number | null;
   urgent_reasons?: string[];
+  // Asistandan "yetkili ile iletişime geç" ile açılan talep.
+  is_support_request?: boolean;
 };
 
 export class ApiError extends Error {
@@ -80,6 +82,10 @@ export const logout = (token: string) => request("/logout", token, { method: "PO
 
 export const getAdminComplaints = (token: string) =>
   request<{ data: Complaint[] }>("/admin/complaints", token).then((r) => r.data);
+
+// Asistandan gelen talepler (şikayet listesinde görünmez, ayrı sekmede yönetilir).
+export const getAdminSupportRequests = (token: string) =>
+  request<{ data: Complaint[] }>("/admin/complaints?support=1", token).then((r) => r.data);
 
 export const updateStatus = (token: string, id: number, status: Status, resolutionNote?: string, reply?: string) =>
   request(`/complaints/${id}/status`, token, {

@@ -21,6 +21,7 @@ import 'harita.dart';
 import 'hat_sorumlulari.dart';
 import 'hat_yonetimi.dart';
 import 'puan_rozetler.dart';
+import 'asistan_talepleri.dart';
 import 'asistan_yonetimi.dart';
 import 'super_admin_analiz.dart';
 
@@ -38,6 +39,8 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
   String _rol = 'admin';
   String _kullaniciAdi = '';
   Map<int, int> _okunmamis = {};
+  // Cevap bekleyen asistan talepleri (araç rozeti).
+  int _bekleyenTalep = 0;
   bool _cikisYapiliyor = false;
 
   // Hem admin hem de super_admin bu durum filtrelerini kullanabilir.
@@ -116,6 +119,12 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
       _okunmamis = await _apiService.getUnreadMessageCounts();
     } catch (_) {
       _okunmamis = {};
+    }
+    try {
+      final talepler = await _apiService.getAsistanTalepleri();
+      _bekleyenTalep = talepler.where(talepAcikMi).length;
+    } catch (_) {
+      _bekleyenTalep = 0;
     }
     return _apiService.getAdminSikayetler();
   }
@@ -407,6 +416,20 @@ class _AdminAnaSayfaState extends State<AdminAnaSayfa> {
                           );
                           if (mounted) _yenile();
                         }, rozet: _okunmamis.values.fold(0, (a, b) => a + b)),
+                        // Asistandan "yetkili ile iletişime geç" ile gelen, cevap bekleyen kişiler.
+                        arac(
+                          Icons.support_agent,
+                          'Asistan Talepleri',
+                          () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const AsistanTalepleriSayfasi(),
+                              ),
+                            );
+                            if (mounted) _yenile();
+                          },
+                          rozet: _bekleyenTalep,
+                        ),
                         arac(
                           Icons.workspace_premium_outlined,
                           'Puan ve Rozetler',
