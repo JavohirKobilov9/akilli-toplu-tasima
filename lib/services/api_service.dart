@@ -1053,7 +1053,7 @@ class ApiService {
 
   // Şikayeti isteğe bağlı fotoğraf veya video ile Laravel API'ye gönderir.
   Future<bool> sikayetOlustur({
-    required String baslik,
+    String baslik = '',
     required String kategori,
     required String aciklama,
     required int lineId,
@@ -1081,10 +1081,11 @@ class ApiService {
 
     // Multipart alanlarında tüm değerler metin olmalıdır.
     request.fields.addAll({
-      'title': baslik,
       'category': kategori,
       'description': aciklama,
       'line_id': lineId.toString(),
+      // Başlık artık istenmez; boşsa sunucu kategori ve hat kodundan üretir.
+      if (baslik.trim().isNotEmpty) 'title': baslik.trim(),
     });
 
     if (stopId != null) {

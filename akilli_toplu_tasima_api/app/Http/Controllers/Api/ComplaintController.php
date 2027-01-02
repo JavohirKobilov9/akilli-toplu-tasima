@@ -211,7 +211,8 @@ public function index(Request $request)
         ?string $guestName = null
     ) {
         $validated = $request->validate([
-            'title' => 'required|string|max:255',
+            // Başlık artık istenmez; boşsa kategori ve hat kodundan üretilir (eski istemciler yazabilir).
+            'title' => 'nullable|string|max:255',
             'category' => 'required|string|max:100',
             'description' => 'required|string|min:10',
             'line_id' => 'required|integer|exists:lines,id',
@@ -223,7 +224,7 @@ public function index(Request $request)
             'media' => 'nullable|file|mimes:jpg,jpeg,png,webp,heic,heif,mp4,mov,3gp|max:51200',
         ]);
 
-        $title = $this->formatTitle($validated['title']);
+        $title = filled($validated['title'] ?? null) ? $this->formatTitle($validated['title']) : '';
         $description = trim($validated['description']);
 
         $plate = null;
@@ -247,6 +248,9 @@ public function index(Request $request)
         }
 
         $line = Line::findOrFail($validated['line_id']);
+        if ($title === '') {
+            $title = mb_substr($validated['category'] . ' - ' . $line->code, 0, 255);
+        }
         if (!empty($validated['stop_id'])) {
             $stopBelongsToLine = $line->stops()
                 ->where('stops.id', $validated['stop_id'])

@@ -33,7 +33,6 @@ export function takeDraft(): ComplaintDraft | null {
 export default function ComplaintForm({ token, draft, onCreated, onError }: {
   token: string; draft?: ComplaintDraft | null; onCreated: (id: number) => void; onError: (error: unknown) => boolean;
 }) {
-  const [title, setTitle] = useState(draft?.title ?? "");
   const [category, setCategory] = useState(draft?.category ?? "");
   const [lineId, setLineId] = useState("");
   const [stopId, setStopId] = useState("");
@@ -99,7 +98,7 @@ export default function ComplaintForm({ token, draft, onCreated, onError }: {
   }, [lineId]);
 
   useEffect(() => {
-    const text = `${title} ${description}`.trim();
+    const text = description.trim();
     if (text.length < 4) { setSuggested(null); return; }
     let cancelled = false;
     const t = setTimeout(() => {
@@ -108,7 +107,7 @@ export default function ComplaintForm({ token, draft, onCreated, onError }: {
         .catch(() => { if (!cancelled) setSuggested(null); });
     }, 600);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [token, title, description]);
+  }, [token, description]);
 
   async function pickMedia(input: HTMLInputElement, kind: "photo" | "video") {
     const file = input.files?.[0];
@@ -126,7 +125,6 @@ export default function ComplaintForm({ token, draft, onCreated, onError }: {
     e.preventDefault();
     setError(null);
     const found: Record<string, string> = {};
-    if (!title.trim()) found.title = "Başlık girin.";
     if (!category) found.category = "Kategori seçin.";
     if (!lineId) found.line = "Hat seçin.";
     if (description.trim().length < 10) found.description = "Açıklama en az 10 karakter olmalıdır.";
@@ -138,7 +136,6 @@ export default function ComplaintForm({ token, draft, onCreated, onError }: {
 
     // Alan adları mobil uygulamayla aynıdır.
     const form = new FormData();
-    form.append("title", title.trim());
     form.append("category", category);
     form.append("description", description.trim());
     form.append("line_id", lineId);
@@ -163,9 +160,10 @@ export default function ComplaintForm({ token, draft, onCreated, onError }: {
 
   return (
     <form className={styles.form} onSubmit={submit} noValidate>
-      <label>Başlık
-        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={255} />
-        {fieldError("title")}
+      <label>Araç plakası (isteğe bağlı)
+        <input value={plate} onChange={(e) => setPlate(e.target.value)} maxLength={20} placeholder="Örnek: 74 ABC 123"
+          autoCapitalize="characters" autoComplete="off" />
+        {fieldError("plate")}
       </label>
       <label>Kategori
         <select value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -197,12 +195,6 @@ export default function ComplaintForm({ token, draft, onCreated, onError }: {
             </select>
           </label>
         ) : <p className={panel.muted}>Bu güzergah için durak verisi bulunmuyor. Cihaz konumu kullanılacaktır.</p>)}
-
-      <label>Araç plakası (isteğe bağlı)
-        <input value={plate} onChange={(e) => setPlate(e.target.value)} maxLength={20} placeholder="Örnek: 74 ABC 123"
-          autoCapitalize="characters" autoComplete="off" />
-        {fieldError("plate")}
-      </label>
 
       <SimilarComplaints token={token} lineId={lineId} category={category} stopId={stopId} position={position} />
 

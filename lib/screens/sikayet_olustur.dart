@@ -32,9 +32,6 @@ class _SikayetOlusturSayfasiState
   XFile? _secilenMedya;
   String? _medyaTuru; // photo veya video
 
-  final TextEditingController _baslikController =
-      TextEditingController();
-
   final TextEditingController _plakaController = TextEditingController();
   final TextEditingController _aciklamaController =
       TextEditingController();
@@ -86,7 +83,6 @@ class _SikayetOlusturSayfasiState
     final args = ModalRoute.of(context)?.settings.arguments;
     if (args is SikayetTaslagi) {
       _taslak = args;
-      _baslikController.text = args.baslik;
       _aciklamaController.text = args.aciklama;
       if (_kategoriler.contains(args.kategori)) {
         _secilenKategori = args.kategori;
@@ -99,7 +95,6 @@ class _SikayetOlusturSayfasiState
     super.initState();
     _hatlariGetir();
     _otomatikKonumAl();
-    _baslikController.addListener(_kategoriOnerisiPlanla);
     _aciklamaController.addListener(_kategoriOnerisiPlanla);
   }
 
@@ -108,7 +103,7 @@ class _SikayetOlusturSayfasiState
     _oneriZamanlayici?.cancel();
     _oneriZamanlayici = Timer(const Duration(milliseconds: 600), () async {
       final metin =
-          '${_baslikController.text} ${_aciklamaController.text}'.trim();
+          _aciklamaController.text.trim();
       if (metin.length < 4) {
         if (mounted) setState(() => _onerilenKategori = null);
         return;
@@ -125,7 +120,6 @@ class _SikayetOlusturSayfasiState
   @override
   void dispose() {
     _oneriZamanlayici?.cancel();
-    _baslikController.dispose();
     _aciklamaController.dispose();
     _plakaController.dispose();
     super.dispose();
@@ -501,7 +495,6 @@ void _medyayiKaldir() {
     try {
       final basarili =
           await _apiService.sikayetOlustur(
-        baslik: _baslikController.text.trim(),
         kategori: _secilenKategori!,
         aciklama:
             _aciklamaController.text.trim(),
@@ -534,7 +527,7 @@ void _medyayiKaldir() {
         await DraftService().save(
           ComplaintDraft(
             id: DateTime.now().microsecondsSinceEpoch.toString(),
-            baslik: _baslikController.text.trim(),
+            baslik: '',
             kategori: _secilenKategori!,
             aciklama: _aciklamaController.text.trim(),
             lineId: _secilenHat!.id,
@@ -596,21 +589,21 @@ void _medyayiKaldir() {
                   CrossAxisAlignment.stretch,
               children: [
                 TextFormField(
-                  controller: _baslikController,
-                  decoration:
-                      const InputDecoration(
-                    labelText: 'Başlık',
-                    border:
-                        OutlineInputBorder(),
-                    prefixIcon:
-                        Icon(Icons.title),
+                  controller: _plakaController,
+                  textCapitalization: TextCapitalization.characters,
+                  maxLength: 20,
+                  decoration: const InputDecoration(
+                    labelText: 'Araç plakası (isteğe bağlı)',
+                    hintText: 'Örnek: 74 ABC 123',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.pin_outlined),
+                    counterText: '',
                   ),
                   validator: (value) {
-                    if (value == null ||
-                        value.trim().isEmpty) {
-                      return 'Başlık girin.';
+                    final metin = value?.trim() ?? '';
+                    if (metin.isNotEmpty && plakaNormallestir(metin) == null) {
+                      return 'Geçerli bir plaka yazın (örnek: 74 ABC 123).';
                     }
-
                     return null;
                   },
                 ),
@@ -809,27 +802,6 @@ void _medyayiKaldir() {
                       ),
                     ),
                 ],
-
-                const SizedBox(height: 16),
-
-                TextFormField(
-                  controller: _plakaController,
-                  textCapitalization: TextCapitalization.characters,
-                  maxLength: 20,
-                  decoration: const InputDecoration(
-                    labelText: 'Araç plakası (isteğe bağlı)',
-                    hintText: 'Örnek: 74 ABC 123',
-                    prefixIcon: Icon(Icons.pin_outlined),
-                    counterText: '',
-                  ),
-                  validator: (value) {
-                    final metin = value?.trim() ?? '';
-                    if (metin.isNotEmpty && plakaNormallestir(metin) == null) {
-                      return 'Geçerli bir plaka yazın (örnek: 74 ABC 123).';
-                    }
-                    return null;
-                  },
-                ),
 
                 const SizedBox(height: 16),
 

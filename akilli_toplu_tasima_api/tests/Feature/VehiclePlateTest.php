@@ -70,6 +70,18 @@ class VehiclePlateTest extends TestCase
         $this->assertDatabaseCount('complaints', 3);
     }
 
+    public function test_title_is_optional_and_generated_from_category_and_line(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $payload = $this->payload(['vehicle_plate' => '74 ABC 123']);
+        unset($payload['title']);
+
+        $this->postJson('/api/complaints', $payload)->assertStatus(201)
+            ->assertJsonPath('data.title', 'Sefer Gecikmesi - BRT1');
+        $this->postJson('/api/complaints', $this->payload())->assertStatus(201)
+            ->assertJsonPath('data.title', 'Otobüs durakta durmadı');
+    }
+
     public function test_staff_list_shows_plate_and_analytics_ranks_vehicles(): void
     {
         $user = User::factory()->create();
