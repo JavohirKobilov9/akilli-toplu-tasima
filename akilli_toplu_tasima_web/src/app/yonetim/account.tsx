@@ -3,12 +3,25 @@
 import { useEffect, useState } from "react";
 import { Account, AdminLine, ApiError, getMe } from "../../lib/api";
 import { lineColor } from "../../lib/lineColors";
+import { formatPhone } from "../../lib/phone";
 import { EmailForm, PhoneForm, PhotoControls } from "./account-contact";
 import { AccountClosingForm, EditNameForm, PasswordForm } from "./account-forms";
 import styles from "./admin-panel.module.css";
 
 const date = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("tr-TR", { day: "2-digit", month: "long", year: "numeric" }) : "—";
+
+// Açılıp kapanan ayar satırı: başlık solda, mevcut değer sağda; tıklayınca form açılır.
+function Section({ title, value, danger = false, children }: {
+  title: string; value: string; danger?: boolean; children: React.ReactNode;
+}) {
+  return (
+    <details className={`${styles.accountSection} ${danger ? styles.accountDanger : ""}`}>
+      <summary><b>{title}</b><span>{value}</span></summary>
+      <div className={styles.accountSectionBody}>{children}</div>
+    </details>
+  );
+}
 
 // Giriş yapan yöneticinin / personelin kendi hesap bilgileri.
 // Yolcu (üye) hesabı da aynı sayfayı kullanır; personele özel satırlar yalnızca personelde görünür.
@@ -53,7 +66,7 @@ export default function MyAccount({ token, lines = [], onNameChange, onAccountCl
       <dl className={styles.accountList}>
         <dt>Ad soyad</dt><dd>{me.name}</dd>
         <dt>E-posta</dt><dd>{me.email ?? "—"}</dd>
-        <dt>Telefon</dt><dd>{me.phone ?? "—"}</dd>
+        <dt>Telefon</dt><dd>{me.phone ? formatPhone(me.phone) : "—"}</dd>
         <dt>Hesap açılış tarihi</dt><dd>{date(me.created_at)}</dd>
         {isStaffAccount && (<>
           <dt>Yetki</dt>
@@ -77,15 +90,30 @@ export default function MyAccount({ token, lines = [], onNameChange, onAccountCl
         </>)}
       </dl>
     </section>
-    <div className={styles.accountForms}>
-      <EditNameForm token={token} name={me.name}
-        onSaved={(name) => { setMe({ ...me, name }); onNameChange(name); }} />
-      <EmailForm token={token} me={me} onSaved={setMe} />
-      <PhoneForm token={token} me={me} onSaved={setMe} />
-      <PasswordForm token={token} />
+    <div className={styles.accountStack}>
+      <h3 className={styles.accountGroup}>Hesap bilgileri</h3>
+      <Section title="Ad soyad" value={me.name}>
+        <EditNameForm token={token} name={me.name}
+          onSaved={(name) => { setMe({ ...me, name }); onNameChange(name); }} />
+      </Section>
+      <Section title="E-posta" value={me.email ?? "Eklenmemiş"}>
+        <EmailForm token={token} me={me} onSaved={setMe} />
+      </Section>
+      <Section title="Telefon" value={me.phone ? formatPhone(me.phone) : "Eklenmemiş"}>
+        <PhoneForm token={token} me={me} onSaved={setMe} />
+      </Section>
+      <h3 className={styles.accountGroup}>Güvenlik</h3>
+      <Section title="Şifre" value="Şifreni değiştir">
+        <PasswordForm token={token} />
+      </Section>
       {onAccountClosed && !isStaffAccount && (<>
-        <AccountClosingForm token={token} kind="freeze" onDone={onAccountClosed} />
-        <AccountClosingForm token={token} kind="delete" onDone={onAccountClosed} />
+        <h3 className={styles.accountGroup}>Hesap işlemleri</h3>
+        <Section title="Hesabı dondur" value="Geçici olarak kapat" danger>
+          <AccountClosingForm token={token} kind="freeze" onDone={onAccountClosed} />
+        </Section>
+        <Section title="Hesabı kalıcı olarak sil" value="Geri alınamaz" danger>
+          <AccountClosingForm token={token} kind="delete" onDone={onAccountClosed} />
+        </Section>
       </>)}
     </div>
     </>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AdminLine, MapComplaint, getPublicLines } from "../../lib/api";
 import { getMapPins } from "../../lib/memberApi";
 import { hasStaffSession, readSession } from "../../lib/memberSession";
-import { Period, PERIOD_PHRASE } from "../../lib/period";
+import { Period, periodPhrase } from "../../lib/period";
 import ComplaintMap from "./complaint-map";
 import PeriodSelect from "./period-select";
 import { pinPopup } from "./pin-popup";
@@ -47,7 +47,7 @@ export default function LiveMap({ onOpen }: { onOpen?: (id: number) => void }) {
         </div>
       )}
       {state === "ready" && pins.length === 0 && (
-        <p className={styles.muted}>{period === "all" ? "Haritada gösterilecek şikayet yok." : `${PERIOD_PHRASE[period]} yazılmış şikayet yok.`}</p>
+        <p className={styles.muted}>{period === "all" ? "Haritada gösterilecek şikayet yok." : `${periodPhrase(period)} yazılmış şikayet yok.`}</p>
       )}
       <ComplaintMap complaints={pins} lines={lines} height={420} popupFor={popupFor} />
     </div>

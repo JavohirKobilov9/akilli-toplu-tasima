@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ApiError, requestResetCode, resetPassword } from "../../lib/api";
+import PasswordStrength from "./password-strength";
 import panel from "../yonetim/admin-panel.module.css";
 
 // Mobildeki "Şifremi Unuttum" ile aynı iki adım: kod iste, kodla yeni şifre belirle.
@@ -81,6 +82,7 @@ export default function PasswordReset({ initialIdentifier = "", notice, onDone, 
             </label>
             <label>Yeni Şifre
               <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+              <PasswordStrength password={password} />
             </label>
             <label>Yeni Şifre (tekrar)
               <input type="password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" />

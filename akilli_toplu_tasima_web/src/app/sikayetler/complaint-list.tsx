@@ -10,7 +10,7 @@ import panel from "../yonetim/admin-panel.module.css";
 import styles from "./member.module.css";
 import { lineLabel, simplify, statusClass, when } from "./format";
 import PeriodSelect from "../components/period-select";
-import { countText, PERIOD_PHRASE } from "../../lib/period";
+import { countText, periodPhrase } from "../../lib/period";
 // Güncelde eski ama çözülmemiş şikayetler kaybolmasın diye varsayılan "Tümü"dür.
 const DEFAULT_PERIOD: Record<CommunityTab, CommunityPeriod> = { current: "all", resolved: "month" };
 const decimal = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
@@ -117,7 +117,7 @@ export default function ComplaintList({ token, mine, unread, onOpen, onError }: 
     return words.every((w) => text.includes(w));
   });
 
-  const periodText = PERIOD_PHRASE[period];
+  const periodText = periodPhrase(period);
   const emptyText = (() => {
     const where = lineF ? "bu hatta " : "";
     const noun = resolved ? "çözülen şikayet" : "şikayet";

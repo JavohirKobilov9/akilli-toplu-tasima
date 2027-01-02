@@ -1,0 +1,28 @@
+.page { min-height: 100vh; background: #f7f6f1; color: #142c4d; padding: 24px clamp(16px, 4vw, 48px) 64px; font-family: Arial, sans-serif; }
+.top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.kicker { font-size: 12px; letter-spacing: .12em; color: #2465c7; font-weight: 700; }
+.top h1 { margin: 4px 0 0; font-size: 28px; }
+.back { border: 1px solid #c9d3e3; background: #fff; color: #142c4d; border-radius: 8px; padding: 8px 14px; font-size: 14px; text-decoration: none; }
+.wrap { max-width: 860px; display: flex; flex-direction: column; gap: 14px; }
+.card { background: #fff; border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.card label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+.card select { padding: 10px 12px; border: 1px solid #c9d3e3; border-radius: 8px; background: #fff; font-size: 15px; }
+.muted { color: #5b6b82; font-size: 14px; margin: 0; }
+.error { background: #fdecea; color: #8e1c16; border: 1px solid #f3b9b4; border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+.lineHead { display: flex; align-items: center; gap: 10px; }
+.lineHead i { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.lineHead h2 { margin: 0; font-size: 18px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { border: 1px solid #c9d3e3; background: #fff; color: #142c4d; border-radius: 999px; padding: 7px 14px; font-size: 14px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: #2465c7; border-color: #2465c7; color: #fff; }
+.today { font-size: 11px; background: #e3f3ed; color: #1f6b53; border-radius: 999px; padding: 1px 7px; margin-left: 6px; }
+.next { background: #eef4ff; border: 1px solid #c5d8fb; border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+.next b { font-size: 18px; }
+.times { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 8px; }
+.time { text-align: center; border: 1px solid #dbe3f0; border-radius: 8px; padding: 8px 0; font-size: 16px; font-variant-numeric: tabular-nums; background: #fafbfd; }
+.past { color: #9aa7ba; background: #f3f5f9; }
+.upcoming { border-color: #2465c7; background: #eaf1fc; font-weight: 700; }
+.stops { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.stops li { display: flex; gap: 10px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid #eef1f6; }
+.stops span { color: #5b6b82; min-width: 24px; text-align: right; font-size: 12px; }
+.card summary { cursor: pointer; font-weight: 700; font-size: 15px; }

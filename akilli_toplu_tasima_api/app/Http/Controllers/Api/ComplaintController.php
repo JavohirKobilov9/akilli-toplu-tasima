@@ -60,11 +60,14 @@ class ComplaintController extends Controller
 // period=day|week|month|all: pinleri şikayetin yazıldığı zamana göre süzer.
 public function mapPins(Request $request)
 {
-    $validated = $request->validate(['period' => 'nullable|in:day,week,month,all']);
+    $validated = $request->validate(['period' => 'nullable|in:day,week,month,all', 'date' => 'nullable|date_format:Y-m-d']);
     $since = self::periodStart($validated['period'] ?? 'all');
+    // date: takvimden seçilen tek gün (Bartın saatiyle); period yerine geçer.
+    [$dayFrom, $dayTo] = self::dayRange($validated['date'] ?? null);
 
     $pins = Complaint::publiclyListed()
-        ->when($since, fn ($q) => $q->where('complaints.created_at', '>=', $since))
+        ->when($dayFrom, fn ($q) => $q->where('complaints.created_at', '>=', $dayFrom)->where('complaints.created_at', '<', $dayTo))
+        ->when(!$dayFrom && $since, fn ($q) => $q->where('complaints.created_at', '>=', $since))
         ->whereNotNull('complaints.latitude')
         ->whereNotNull('complaints.longitude')
         ->leftJoin('lines', 'lines.id', '=', 'complaints.line_id')
@@ -77,6 +80,17 @@ public function mapPins(Request $request)
         ]);
 
     return response()->json(['success' => true, 'data' => $pins]);
+}
+
+// Takvim gününün [başlangıç, ertesi gün başlangıcı) aralığı; Bartın saatine göre, UTC'ye çevrilmiş. Gün yoksa [null, null].
+private static function dayRange(?string $date): array
+{
+    if ($date === null) {
+        return [null, null];
+    }
+    $from = \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $date, 'Europe/Istanbul')->startOfDay();
+
+    return [$from->copy()->utc(), $from->copy()->addDay()->utc()];
 }
 
 // Süre filtresinin başlangıcı; "all" için sınır yok.
@@ -98,7 +112,9 @@ public function index(Request $request)
     $validated = $request->validate([
         'tab' => 'nullable|in:current,resolved',
         'period' => 'nullable|in:day,week,month,all',
+        'date' => 'nullable|date_format:Y-m-d',
     ]);
+    [$dayFrom, $dayTo] = self::dayRange($validated['date'] ?? null);
     $resolved = ($validated['tab'] ?? 'current') === 'resolved';
     $since = self::periodStart($validated['period'] ?? 'all');
     // Eski kayıtlarda çözüm zamanı yoksa son güncelleme kullanılır.
@@ -113,13 +129,17 @@ public function index(Request $request)
 
     if ($resolved) {
         $query->resolvedListed()->orderByRaw($resolvedAtSql.' DESC');
-        if ($since) {
+        if ($dayFrom) {
+            $query->whereRaw($resolvedAtSql.' >= ?', [$dayFrom])->whereRaw($resolvedAtSql.' < ?', [$dayTo]);
+        } elseif ($since) {
             $query->whereRaw($resolvedAtSql.' >= ?', [$since]);
         }
     } else {
         // Reddedilenler ve kapanmış çözümler güncel listede görünmez.
         $query->publiclyListed()->latest();
-        if ($since) {
+        if ($dayFrom) {
+            $query->where('complaints.created_at', '>=', $dayFrom)->where('complaints.created_at', '<', $dayTo);
+        } elseif ($since) {
             $query->where('complaints.created_at', '>=', $since);
         }
     }

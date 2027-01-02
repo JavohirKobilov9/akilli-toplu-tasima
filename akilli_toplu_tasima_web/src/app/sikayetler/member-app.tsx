@@ -10,11 +10,12 @@ import ComplaintDetail from "./complaint-detail";
 import ComplaintForm, { ComplaintDraft, takeDraft } from "./complaint-form";
 import ComplaintList from "./complaint-list";
 import MyAccount from "../yonetim/account";
+import ScheduleView from "../sefer-saatleri/schedule-view";
 import Inbox from "./inbox";
 import Notifications from "./notifications";
 import panel from "../yonetim/admin-panel.module.css";
 
-type Tab = "community" | "mine" | "new" | "messages" | "notifications" | "map" | "account";
+type Tab = "community" | "mine" | "new" | "messages" | "notifications" | "map" | "schedule" | "account";
 
 const TABS: [Tab, string][] = [
   ["community", "Topluluk"],
@@ -23,6 +24,7 @@ const TABS: [Tab, string][] = [
   ["messages", "Mesajlarım"],
   ["notifications", "Bildirimler"],
   ["map", "Harita"],
+  ["schedule", "Sefer saatleri"],
   ["account", "Hesabım"],
 ];
 
@@ -156,6 +158,8 @@ export default function MemberApp() {
         <Inbox {...shared} onOpenComplaint={open} onRead={refreshUnread} />
       ) : tab === "notifications" ? (
         <Notifications {...shared} unreadCount={notificationCount} onOpenComplaint={open} onChanged={refreshNotifications} />
+      ) : tab === "schedule" ? (
+        <ScheduleView embedded />
       ) : tab === "account" ? (
         <MyAccount token={session.token} onAccountClosed={(message) => leave(message)}
           onNameChange={(name) => { const next = { ...session, user: { ...session.user, name } }; writeSession(next); setSession(next); }} />

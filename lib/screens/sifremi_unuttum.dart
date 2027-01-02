@@ -1,4 +1,5 @@
 
+import '../widgets/sifre_gucu.dart';
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
@@ -248,6 +249,7 @@ class _SifremiUnuttumSayfasiState
                   ),
                 ),
               ),
+              SifreGucuGostergesi(controller: _passwordController),
 
               const SizedBox(height: 20),
 

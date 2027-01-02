@@ -33,6 +33,7 @@ const topics = [
 
 const menu = [
   { href: "#nasil-calisir", label: "Nasıl çalışır?" },
+  { href: "/sefer-saatleri", label: "Sefer saatleri" },
   { href: "#yolcu-notlari", label: "Yolcu notları" },
   { href: "#konular", label: "Konular" },
   { href: "#bartin-haritasi", label: "Harita" },

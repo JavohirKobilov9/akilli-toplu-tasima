@@ -1,5 +1,6 @@
 // Üye (vatandaş) istekleri. Mobil uygulama ile aynı uçlar, alan adları ve kurallar.
 import { ApiError, apiRequest as request, MapComplaint, User } from "./api";
+import { Period, periodQuery } from "./period";
 
 // Mobildeki şikayet formunun kategorileriyle birebir aynı olmalıdır (lib/screens/sikayet_olustur.dart).
 export const CATEGORIES = [
@@ -42,7 +43,7 @@ export type MemberComplaint = {
 };
 
 export type CommunityTab = "current" | "resolved";
-export type CommunityPeriod = "all" | "day" | "week" | "month";
+export type CommunityPeriod = Period;
 export type CommunitySummary = { resolved_last_30_days: number; average_resolution_days: number | null };
 
 // Çözümü kapanmış (onay beklemeyen) şikayet yalnızca okunur.
@@ -71,8 +72,8 @@ type Pin = {
 
 // Girişsiz de çalışan tek şikayet ucu: yalnızca pin çizmeye yetecek alanlar döner.
 // period verilirse pinler şikayetin yazıldığı zamana göre süzülür.
-export const getMapPins = (period: "all" | "day" | "week" | "month" = "all") =>
-  request<{ data: Pin[] }>(period === "all" ? "/map/complaints" : `/map/complaints?period=${period}`, null).then((r): MapComplaint[] =>
+export const getMapPins = (period: Period = "all") =>
+  request<{ data: Pin[] }>(period === "all" ? "/map/complaints" : `/map/complaints?${periodQuery(period)}`, null).then((r): MapComplaint[] =>
     r.data.map((p) => ({
       id: p.id,
       category: p.category,
@@ -95,7 +96,7 @@ export const memberRegister = (data: { name: string; email?: string; phone?: str
 
 export const getCommunity = (token: string, tab: CommunityTab = "current", period: CommunityPeriod = "all") =>
   request<{ data: MemberComplaint[]; summary?: CommunitySummary }>(
-    `/complaints?tab=${tab}&period=${period}`, token,
+    `/complaints?tab=${tab}${period === "all" ? "&period=all" : `&${periodQuery(period)}`}`, token,
   );
 
 export const getMyComplaints = (token: string) =>

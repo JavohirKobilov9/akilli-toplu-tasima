@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ApiError, changePassword, deleteAccount, freezeAccount, updateProfileName } from "../../lib/api";
+import PasswordStrength from "../components/password-strength";
 import styles from "./admin-panel.module.css";
 
 type Result = { ok: boolean; text: string } | null;
@@ -77,6 +78,7 @@ export function PasswordForm({ token }: { token: string }) {
       </label>
       <label>Yeni şifre
         <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" required />
+        <PasswordStrength password={next} />
       </label>
       <label>Yeni şifre (tekrar)
         <input type="password" value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" required />

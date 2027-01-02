@@ -1,3 +1,4 @@
+import '../widgets/sifre_gucu.dart';
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
@@ -248,6 +249,7 @@ class _SifreDegistirSayfasiState
                   return null;
                 },
               ),
+              SifreGucuGostergesi(controller: _yeniSifreController),
 
               const SizedBox(height: 18),
 

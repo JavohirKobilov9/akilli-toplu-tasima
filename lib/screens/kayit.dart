@@ -1,3 +1,4 @@
+import '../widgets/sifre_gucu.dart';
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
@@ -256,6 +257,7 @@ class _KayitSayfasiState extends State<KayitSayfasi> {
                     return null;
                   },
                 ),
+                SifreGucuGostergesi(controller: _passwordController),
 
                 const SizedBox(height: 26),
 

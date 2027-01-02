@@ -5,6 +5,7 @@ import { ApiError } from "../../lib/api";
 import { memberLogin, memberRegister } from "../../lib/memberApi";
 import type { MemberSession } from "../../lib/memberSession";
 import PasswordReset from "../components/password-reset";
+import PasswordStrength from "../components/password-strength";
 import panel from "../yonetim/admin-panel.module.css";
 
 // Giriş ve kayıt. Alanlar ve kurallar mobildeki ekranlarla aynıdır.
@@ -99,6 +100,7 @@ export default function AuthForms({ initialRegister, notice, onLogin }: {
         <label>Şifre
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
             autoComplete={register ? "new-password" : "current-password"} />
+          {register && <PasswordStrength password={password} />}
         </label>
         {error && <div className={panel.error} role="alert">{error}</div>}
         <button type="submit" disabled={busy || (!register && (!identifier.trim() || !password))}>

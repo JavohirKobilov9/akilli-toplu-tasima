@@ -1,3 +1,4 @@
+import '../models/telefon.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -810,7 +811,7 @@ class _ProfilSayfasiState
               email.isNotEmpty
                   ? email
                   : phone.isNotEmpty
-                      ? phone
+                      ? telefonBicimle(phone)
                       : 'İletişim bilgisi yok';
 
           return RefreshIndicator(
@@ -1084,7 +1085,7 @@ class _ProfilSayfasiState
                             'Telefon',
                           ),
                           subtitle:
-                              Text(phone),
+                              Text(telefonBicimle(phone)),
                         ),
                       ],
 

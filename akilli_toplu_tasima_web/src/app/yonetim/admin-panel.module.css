@@ -223,3 +223,18 @@
 .stack { display: flex; flex-direction: column; gap: 12px; max-width: 640px; }
 .stack label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; }
 .stack input:not([type=checkbox]), .stack textarea { padding: 10px 12px; border: 1px solid #c9d3e3; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400; }
+
+/* Hesap ayarları: gruplanmış, açılıp kapanan satırlar. */
+.accountStack { display: flex; flex-direction: column; gap: 8px; max-width: 720px; margin-top: 14px; }
+.accountGroup { margin: 14px 0 2px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #5b6b82; }
+.accountSection { background: #fff; border-radius: 12px; border: 1px solid #e3e8f0; }
+.accountSection[open] { border-color: #2465c7; }
+.accountSection summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; cursor: pointer; list-style: none; font-size: 14px; }
+.accountSection summary::-webkit-details-marker { display: none; }
+.accountSection summary::after { content: "›"; color: #5b6b82; font-size: 20px; transition: transform .15s; margin-left: 4px; }
+.accountSection[open] summary::after { transform: rotate(90deg); }
+.accountSection summary span { margin-left: auto; color: #5b6b82; overflow-wrap: anywhere; text-align: right; }
+.accountSectionBody { padding: 0 18px 18px; }
+.accountSectionBody .accountForm { padding: 0; border-radius: 0; background: none; }
+.accountSectionBody .accountForm h3 { display: none; }
+.accountDanger summary b { color: #c62828; }
