@@ -157,7 +157,7 @@ export default function MemberApp() {
       ) : tab === "notifications" ? (
         <Notifications {...shared} unreadCount={notificationCount} onOpenComplaint={open} onChanged={refreshNotifications} />
       ) : tab === "account" ? (
-        <MyAccount token={session.token}
+        <MyAccount token={session.token} onAccountClosed={(message) => leave(message)}
           onNameChange={(name) => { const next = { ...session, user: { ...session.user, name } }; writeSession(next); setSession(next); }} />
       ) : tab === "map" ? (
         <LiveMap onOpen={open} />

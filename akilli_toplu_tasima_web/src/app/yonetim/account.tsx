@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Account, AdminLine, ApiError, getMe } from "../../lib/api";
 import { lineColor } from "../../lib/lineColors";
 import { EmailForm, PhoneForm, PhotoControls } from "./account-contact";
-import { EditNameForm, PasswordForm } from "./account-forms";
+import { AccountClosingForm, EditNameForm, PasswordForm } from "./account-forms";
 import styles from "./admin-panel.module.css";
 
 const date = (iso: string | null) =>
@@ -12,8 +12,10 @@ const date = (iso: string | null) =>
 
 // Giriş yapan yöneticinin / personelin kendi hesap bilgileri.
 // Yolcu (üye) hesabı da aynı sayfayı kullanır; personele özel satırlar yalnızca personelde görünür.
-export default function MyAccount({ token, lines = [], onNameChange }: {
+export default function MyAccount({ token, lines = [], onNameChange, onAccountClosed }: {
   token: string; lines?: AdminLine[]; onNameChange: (name: string) => void;
+  // Verilirse (yolcu sitesi) hesabı dondurma ve silme bölümleri de gösterilir.
+  onAccountClosed?: (message: string) => void;
 }) {
   const [me, setMe] = useState<Account | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +83,10 @@ export default function MyAccount({ token, lines = [], onNameChange }: {
       <EmailForm token={token} me={me} onSaved={setMe} />
       <PhoneForm token={token} me={me} onSaved={setMe} />
       <PasswordForm token={token} />
+      {onAccountClosed && !isStaffAccount && (<>
+        <AccountClosingForm token={token} kind="freeze" onDone={onAccountClosed} />
+        <AccountClosingForm token={token} kind="delete" onDone={onAccountClosed} />
+      </>)}
     </div>
     </>
   );

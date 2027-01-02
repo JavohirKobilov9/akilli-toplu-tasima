@@ -267,6 +267,13 @@ export const getMe = (token: string) => request<{ user: Account }>("/me", token)
 export const updateProfileName = (token: string, name: string) =>
   request<{ user: Account }>("/profile", token, { method: "PATCH", body: JSON.stringify({ name }) }).then((r) => r.user);
 
+// Yolcu: hesabı dondur (90 gün içinde girişte açılır) ya da kalıcı sil. İkisi de mevcut şifreyi ister.
+export const freezeAccount = (token: string, password: string) =>
+  request<{ message: string }>("/account/freeze", token, { method: "POST", body: JSON.stringify({ password }) });
+
+export const deleteAccount = (token: string, password: string) =>
+  request<{ message: string }>("/account", token, { method: "DELETE", body: JSON.stringify({ password }) });
+
 export const changePassword = (token: string, current: string, password: string, confirmation: string) =>
   request<{ message: string }>("/change-password", token, {
     method: "POST",
